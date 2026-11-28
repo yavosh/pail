@@ -289,8 +289,7 @@ func (tg *target) signHeader(ctx context.Context, auth authMode, req *http.Reque
 	return creds, sg.SignHTTP(ctx, creds, req, payloadHash, service, tg.region, signTime)
 }
 
-// doService sends one SQS, SNS, or KMS step. These services take no
-// x-amz-content-sha256 and no bucket.
+// doService sends a non-S3 step without x-amz-content-sha256 or a bucket.
 func (tg *target) doService(ctx context.Context, st step) (response, error) {
 	switch {
 	case st.auth >= authPresigned:

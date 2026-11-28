@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-pail is a small AWS-compatible server written in pure Go. HTTP and optional HTTPS listeners serve S3, SQS, SNS, KMS, and optional Cognito user pools. It targets local testing and personal projects. The goal is AWS API compatibility, not scale.
+pail is a small AWS-compatible server written in pure Go. HTTP and optional HTTPS listeners serve S3, SQS, SNS, KMS, STS, and optional Cognito user pools. It targets local testing and personal projects. The goal is AWS API compatibility, not scale.
 
 ## Build and development commands
 
@@ -17,7 +17,7 @@ make docker          # docker build -t pail:dev; CI builds and runs the image in
 make test            # go test -race ./...
 make fmt             # go fmt and goimports
 go test ./test/      # aws-sdk-go-v2 tests against an in-process pail, path-style and virtual-hosted
-go test ./test/diff  # replay the AWS S3, SQS, SNS, and KMS golden files against pail; see test/diff/README.md
+go test ./test/diff  # replay the AWS golden files against pail; see test/diff/README.md
 make lint            # golangci-lint
 specs/check.sh       # TLA+ models of internal/store; needs Java and tla2tools.jar (specs/S3Versions.md)
 make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # AWS CLI and boto3 against a real pail
@@ -49,7 +49,8 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 - `main()` is a few lines: it parses flags, sets up a signal context, and calls `run(ctx, ...) error`.
 - HTTP handlers: register routes in one place, do setup at construction, and declare request and response types next to the handler. When middleware or auth is part of what you verify, test the route through `httptest.NewTestServer` and the real mux.
 - S3 requests bypass `http.ServeMux`, because it redirects paths that are not clean, such as `a//b`, and those are valid keys. `internal/s3api` routes them from one operation table. `ServeMux` serves only pail's own `/_pail/` endpoints.
-- `internal/server/router.go` routes each request by its SigV4 credential scope: `sqs` to `internal/sqsapi`, `sns` to `internal/snsapi`, and `kms` to `internal/kmsapi`. Unsigned `AmazonSQS.*` and `TrentService.*` targets reach their service's authentication handler. An unsigned `GET /` whose query has `Action=ConfirmSubscription` or `Action=Unsubscribe` also goes to SNS; the router reads only the query. Everything else, including other unsigned requests, goes to `internal/s3api`.
+- `internal/server/router.go` routes requests by SigV4 credential scope to the SQS, SNS, KMS, and STS handlers. Unsigned `AmazonSQS.*` and `TrentService.*` targets reach their service's authentication handler. An unsigned `GET /` whose query has `Action=ConfirmSubscription` or `Action=Unsubscribe` also goes to SNS; the router reads only the query. Everything else, including other unsigned requests, goes to `internal/s3api`.
+- `internal/stsapi` serves AWS Query `GetCallerIdentity`. It verifies the configured static credentials and returns identity fields derived from the shared account ID.
 - `internal/kms` holds persistent symmetric keys and aliases. `internal/kmsapi` serves AWS JSON 1.1 with `TrentService` targets. Key state and cryptographic operations share one mutex. Commit `kms/state.json` through `CreatePrivateTemp` before publishing changes in memory. Authenticate ciphertext metadata and canonical encryption context. Expire scheduled deletions lazily. Key policies are stored without enforcement. See `docs/kms-compatibility.md` and `docs/storage.md`.
 - `--cognito-config` enables `internal/cognito`. Reserve each pool's auth hostname for Cognito, including its discovery and OAuth paths. Requests on other hosts keep their existing routes. Use the configured issuer for discovery and token claims. Persist signing keys through `CreatePrivateTemp`. Keep browser transactions bounded, expire them lazily, and redeem authorization codes once. See `docs/cognito-compatibility.md`.
 - Cognito `mock_provider` enables the account picker for a test pool. It is mutually exclusive with `provider`. Require the browser transaction cookie before accepting an account choice or cancellation.
@@ -92,7 +93,7 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 - Lifecycle cleanup holds the bucket lock exclusively. It reads current metadata before deleting eligible objects, and it holds each key's lock while it changes that key.
 - `internal/acl` holds ACL documents. Object ACLs travel with metadata through uploads and multipart completion.
 - ACL grants use the literal `xsi:type` prefix in responses because SDK decoders require it.
-- `internal/account` holds the one account ID that S3, SQS, SNS, and KMS share. `expectedOwner` in `internal/s3api/handler.go` checks `x-amz-expected-bucket-owner` for every bucket request before the operation runs. Call `checkExpectedOwner` for other owner headers, such as `x-amz-source-expected-bucket-owner`.
+- `internal/account` holds the one account ID that S3, SQS, SNS, KMS, and STS share. `expectedOwner` in `internal/s3api/handler.go` checks `x-amz-expected-bucket-owner` for every bucket request before the operation runs. Call `checkExpectedOwner` for other owner headers, such as `x-amz-source-expected-bucket-owner`.
 - `CopyObject` sets `PutOptions.IfMatch` and `IfNoneMatch` through `writeConditions`, so the store evaluates destination conditions with the write.
 - Anonymous overwrites check ownership again under the object lock before committing.
 - Anonymous GET and HEAD check the ACL from the metadata snapshot used for the response.
@@ -128,6 +129,7 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 - `README.md` summarizes pail. Exact S3 behavior, limits, and AWS differences go in `docs/s3-compatibility.md`. What pail doesn't do goes in `docs/limitations.md`.
 - Exact SQS and SNS behavior goes in `docs/sqs-sns-compatibility.md`.
 - Exact KMS behavior goes in `docs/kms-compatibility.md`. The standalone service does not enable S3, SQS, or SNS encryption.
+- Exact STS behavior goes in `docs/sts-compatibility.md`.
 - Cognito configuration and behavior go in `docs/cognito-compatibility.md`.
 - Storage paths and version transitions go in [`docs/storage.md`](docs/storage.md). Keep package comments short and link there.
 - Follow the [Google developer documentation style guide](https://developers.google.com/style).
@@ -135,9 +137,10 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 
 ## Differential suite
 
-- `test/diff` covers AWS S3, SQS, SNS, KMS, and Cognito. It compares pail against AWS golden files when available. New service behavior adds a scenario there.
+- `test/diff` covers AWS S3, SQS, SNS, KMS, STS, and Cognito. It compares pail against AWS golden files when available. New service behavior adds a scenario there.
 - Scenarios never call `ListBuckets`, `ListTopics`, or `ListSubscriptions`, and call `ListQueues` only with `QueueNamePrefix`. Golden files must not expose the account's other resources.
 - KMS scenarios never call `ListKeys` or unfiltered `ListAliases` against AWS. Compare decrypted payloads and key relationships before masking ciphertext and data keys. Maintainer recording schedules only the created keys for deletion with a seven-day waiting period.
+- The STS scenario verifies the ARN and account relationship. Mask the caller account, ARN, and user ID before writing the fixture.
 - The Cognito recording uses a dedicated pool, public app client, and synthetic user. Verify token signatures and claim relationships before normalization. Keep credentials and raw tokens out of golden files.
 - Compare successful object bodies byte for byte, including XML objects. Normalize only protocol XML, never stored object content.
 - Never edit a golden file by hand. Record it with `go test ./test/diff -record`, which needs AWS credentials, so a maintainer runs it.

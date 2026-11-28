@@ -1,6 +1,6 @@
 # Differential suite
 
-This suite checks pail against AWS S3, SQS, SNS, KMS, and Cognito as a black box. It talks to AWS and pail over HTTP only.
+This suite checks pail against AWS S3, SQS, SNS, KMS, STS, and Cognito as a black box. It talks to AWS and pail over HTTP only.
 
 Each scenario in `scenarios_test.go` is a list of raw requests. One SigV4 signer signs them, so AWS and pail receive the same requests. A streaming step sends its body `aws-chunked` and signs each chunk with the suite's own code, so a recording checks that code against AWS. A presigned step signs the query string with the same signer and an unsigned payload. The suite does not use an SDK, because SDK retries and normalization would hide differences. The clients do not follow redirects or decompress responses, for the same reason.
 
@@ -190,6 +190,19 @@ It schedules the created keys for deletion with a seven-day waiting period, incl
 AWS does not support immediate key deletion. Key creation and cryptographic requests can incur charges.
 The recording identity needs permission for the scenario's KMS operations and `kms:ScheduleKeyDeletion` for cleanup.
 Review and commit the AWS recording separately; never generate a replacement golden file from pail.
+
+## STS
+
+The `sts-caller-identity` scenario sends a signed `GetCallerIdentity` request.
+It checks that the account matches the caller ARN and that the response request IDs match.
+Normalization masks the account ID, caller ARN, and caller user ID.
+The deterministic replay test runs the scenario against pail before an AWS fixture exists.
+
+To record the AWS response, a maintainer can run:
+
+```bash
+go test ./test/diff -record -run '^TestDiff/sts-caller-identity$' -v
+```
 
 ## Cognito password sign-in
 

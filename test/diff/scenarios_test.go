@@ -145,6 +145,7 @@ func scenarios() []scenario {
 		notificationsSNSScenario(),
 		versioningScenario(),
 		kmsSymmetricScenario(),
+		stsCallerIdentityScenario(),
 		sqsAuthErrorsScenario(),
 		sqsQueueBasicsScenario(),
 		sqsBooleanAttributesScenario(),
