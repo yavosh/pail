@@ -152,6 +152,9 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 
 ## After opening a PR
 
+GitHub runs Greptile on PRs. After opening a PR, check the Greptile review and its inline comments.
+Batch related changes and review fixes into as few commits and pushes as practical to limit review costs.
+
 When CI is green, review the diff adversarially across correctness, simplicity, code reuse, and security. Reuse existing helpers. Delete dead code that the change created. Fix real findings on the same branch. If there are none, say "no findings".
 
 ## Pre-push checklist
