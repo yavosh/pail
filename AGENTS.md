@@ -128,6 +128,7 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 
 - Update `README.md`, `docs/s3-compatibility.md`, `docs/sqs-sns-compatibility.md`, `docs/limitations.md`, and `AGENTS.md` in the same PR as the change. Stale docs are a bug.
 - `README.md` summarizes pail. Exact S3 behavior, limits, and AWS differences go in `docs/s3-compatibility.md`. What pail doesn't do goes in `docs/limitations.md`.
+- Client setup and examples go in `docs/client-setup.md`. Server setup and settings go in `docs/configuration.md`.
 - Exact SQS and SNS behavior goes in `docs/sqs-sns-compatibility.md`.
 - Exact KMS behavior goes in `docs/kms-compatibility.md`. The standalone service does not enable S3, SQS, or SNS encryption.
 - Exact STS behavior goes in `docs/sts-compatibility.md`.
