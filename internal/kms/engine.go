@@ -47,13 +47,16 @@ type state struct {
 
 type key struct {
 	ID           string            `json:"id"`
-	Material     []byte            `json:"material"`
+	Material     []byte            `json:"material,omitempty"`
 	Description  string            `json:"description"`
 	Created      float64           `json:"created"`
 	State        string            `json:"state"`
 	DeletionDate float64           `json:"deletionDate,omitempty"`
 	Tags         map[string]string `json:"tags,omitempty"`
 	Policy       string            `json:"policy"`
+	Generations  []keyMaterial     `json:"generations,omitempty"`
+	RotationDays int               `json:"rotationDays,omitempty"`
+	NextRotation float64           `json:"nextRotation,omitempty"`
 }
 
 // Metadata is the public description of a symmetric KMS key.
@@ -94,7 +97,7 @@ func Open(ctx context.Context, fsys FS, region string) (*Engine, error) {
 		return nil, errors.New("kms state has an invalid region or missing collections")
 	}
 	for id, k := range e.state.Keys {
-		if id != k.ID || !keyIDPattern.MatchString(id) || len(k.Material) != 32 ||
+		if id != k.ID || !keyIDPattern.MatchString(id) || !k.validRotation() ||
 			(k.State != "Enabled" && k.State != "Disabled" && k.State != "PendingDeletion") ||
 			(k.State == "PendingDeletion") != (k.DeletionDate > 0) {
 			return nil, errors.New("kms state contains an invalid key")
@@ -122,18 +125,18 @@ func (e *Engine) metadata(k key) Metadata {
 		KeyUsage: "ENCRYPT_DECRYPT", KeyState: k.State, Origin: "AWS_KMS", KeyManager: "CUSTOMER",
 		CustomerMasterKeySpec: "SYMMETRIC_DEFAULT", KeySpec: "SYMMETRIC_DEFAULT",
 		EncryptionAlgorithms: []string{"SYMMETRIC_DEFAULT"}, DeletionDate: k.DeletionDate,
-		CurrentKeyMaterialID: materialID(k),
+		CurrentKeyMaterialID: materialID(k.generation(k.currentGeneration()).Bytes),
 	}
 }
 
-func materialID(k key) string {
-	sum := sha256.Sum256(k.Material)
+func materialID(material []byte) string {
+	sum := sha256.Sum256(material)
 	return hex.EncodeToString(sum[:])
 }
 
 func timestamp() float64 { return float64(time.Now().UnixMilli()) / 1000 }
 
-// lock sweeps expired keys before exposing state. Its caller must unlock on success.
+// lock commits expired deletions and due rotations before returning with the lock held.
 func (e *Engine) lock(ctx context.Context) error {
 	e.mu.Lock()
 	if err := ctx.Err(); err != nil {
@@ -147,12 +150,22 @@ func (e *Engine) lock(ctx context.Context) error {
 			delete(next.Keys, id)
 		}
 	}
-	if len(next.Keys) != len(e.state.Keys) {
+	deleted := len(next.Keys) != len(e.state.Keys)
+	if deleted {
 		for name, a := range next.Aliases {
 			if _, ok := next.Keys[a.TargetKeyID]; !ok {
 				delete(next.Aliases, name)
 			}
 		}
+	}
+	rotated := false
+	for id, k := range next.Keys {
+		if k.rotateIfDue(now) {
+			next.Keys[id] = k
+			rotated = true
+		}
+	}
+	if deleted || rotated {
 		if err := e.commit(next); err != nil {
 			e.mu.Unlock()
 			return err
@@ -322,6 +335,7 @@ func (e *Engine) Change(ctx context.Context, id, operation, description string, 
 	switch operation {
 	case "EnableKey":
 		k.State = "Enabled"
+		k.rotateIfDue(timestamp())
 	case "DisableKey":
 		k.State = "Disabled"
 	case "UpdateKeyDescription":

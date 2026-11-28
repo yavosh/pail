@@ -13,12 +13,12 @@ import (
 var modelOperations = map[string]bool{
 	"ConnectCustomKeyStore": true, "CreateCustomKeyStore": true, "CreateGrant": true,
 	"Decapsulate": true, "DeleteCustomKeyStore": true, "DeleteImportedKeyMaterial": true, "DeriveSharedSecret": true,
-	"DescribeCustomKeyStores": true, "DisableKeyRotation": true, "DisconnectCustomKeyStore": true,
-	"EnableKeyRotation": true, "Encapsulate": true, "GenerateDataKeyPair": true, "GenerateDataKeyPairWithoutPlaintext": true,
-	"GenerateMac": true, "GetKeyLastUsage": true, "GetKeyRotationStatus": true, "GetParametersForImport": true,
-	"GetPublicKey": true, "ImportKeyMaterial": true, "ListGrants": true, "ListKeyRotations": true,
+	"DescribeCustomKeyStores": true, "DisconnectCustomKeyStore": true,
+	"Encapsulate": true, "GenerateDataKeyPair": true, "GenerateDataKeyPairWithoutPlaintext": true,
+	"GenerateMac": true, "GetKeyLastUsage": true, "GetParametersForImport": true,
+	"GetPublicKey": true, "ImportKeyMaterial": true, "ListGrants": true,
 	"ListRetirableGrants": true, "ReplicateKey": true, "RetireGrant": true, "RevokeGrant": true,
-	"RotateKeyOnDemand": true, "Sign": true, "UpdateCustomKeyStore": true,
+	"Sign": true, "UpdateCustomKeyStore": true,
 	"UpdatePrimaryRegion": true, "Verify": true, "VerifyMac": true,
 }
 

@@ -36,6 +36,7 @@ type step struct {
 	chunkedTransfer bool   // use HTTP chunked transfer for the aws-chunked body
 	service         string // "" is S3; "sqs", "sns", or "kms" signs for that service
 	target          string // X-Amz-Target of an SQS or KMS step
+	awaitRotation   bool   // wait for on-demand KMS rotation during AWS recording
 	// compare names response headers to compare besides comparedHeaders.
 	compare []string
 }
@@ -145,6 +146,7 @@ func scenarios() []scenario {
 		notificationsSNSScenario(),
 		versioningScenario(),
 		kmsSymmetricScenario(),
+		kmsRotationScenario(),
 		stsCallerIdentityScenario(),
 		sqsAuthErrorsScenario(),
 		sqsQueueBasicsScenario(),

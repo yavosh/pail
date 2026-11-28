@@ -10,7 +10,7 @@ pail isn't a production object store:
 - S3 event notifications go to SQS queues and SNS topics only, not to Lambda or EventBridge. See [Event notifications](s3-compatibility.md#event-notifications).
 - It has no MFA Delete, bucket policies, or storage tiers. S3 stores encryption, storage class, and website redirect settings without encrypting, archiving, or locking objects.
 - Unsupported S3 operations fail with `501 NotImplemented`.
-- KMS supports customer managed symmetric encryption keys only. Rotation, asymmetric keys, HMAC keys, grants, imported keys, attestation, and external stores are unsupported.
+- KMS supports customer-managed symmetric encryption keys. Asymmetric keys, HMAC keys, grants, imported keys, attestation, and external stores are unsupported.
 - KMS stores key policies without enforcing them or checking policy lockout. It uses the configured account credentials for access.
 - KMS key material is stored locally in an unencrypted file with owner-only permissions. It has no HSM protection.
 - KMS ciphertext works only with the pail data directory that owns its key. It cannot be exchanged with AWS KMS.

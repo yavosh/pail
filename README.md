@@ -143,6 +143,7 @@ aws --endpoint-url http://127.0.0.1:9000 kms create-key --description demo
 ```
 
 pail supports persistent symmetric keys, aliases, tags, key states, and real encryption with encryption context.
+It supports automatic and on-demand rotation and rewraps data keys with the current key material.
 It also generates data keys and random bytes. See [KMS compatibility](docs/kms-compatibility.md).
 S3, SQS, and SNS encryption settings do not call KMS yet.
 
@@ -199,6 +200,7 @@ The settings above send path-style requests, such as `http://127.0.0.1:9000/<buc
 | SQS | `CreateQueue`, `GetQueueUrl`, `DeleteQueue`, `PurgeQueue`, `ListQueues`, `ListDeadLetterSourceQueues`, `GetQueueAttributes`, `SetQueueAttributes`, `TagQueue`, `UntagQueue`, `ListQueueTags`, `SendMessage`, `SendMessageBatch`, `ReceiveMessage`, `DeleteMessage`, `DeleteMessageBatch`, `ChangeMessageVisibility`, `ChangeMessageVisibilityBatch` |
 | SNS | `CreateTopic`, `DeleteTopic`, `ListTopics`, `GetTopicAttributes`, `SetTopicAttributes`, `TagResource`, `UntagResource`, `ListTagsForResource`, `Subscribe`, `ConfirmSubscription`, `Unsubscribe`, `ListSubscriptions`, `ListSubscriptionsByTopic`, `GetSubscriptionAttributes`, `SetSubscriptionAttributes`, `Publish`, `PublishBatch` |
 | KMS keys | `CreateKey`, `DescribeKey`, `ListKeys`, `UpdateKeyDescription`, `EnableKey`, `DisableKey`, `ScheduleKeyDeletion`, `CancelKeyDeletion` |
+| KMS rotation | `EnableKeyRotation`, `DisableKeyRotation`, `GetKeyRotationStatus`, `ListKeyRotations`, `RotateKeyOnDemand` |
 | KMS aliases, tags, and policies | `CreateAlias`, `UpdateAlias`, `DeleteAlias`, `ListAliases`, `TagResource`, `UntagResource`, `ListResourceTags`, `GetKeyPolicy`, `PutKeyPolicy`, `ListKeyPolicies` |
 | KMS cryptography | `Encrypt`, `Decrypt`, `ReEncrypt`, `GenerateDataKey`, `GenerateDataKeyWithoutPlaintext`, `GenerateRandom` |
 | STS | `GetCallerIdentity` |

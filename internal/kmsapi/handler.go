@@ -25,6 +25,11 @@ type Keys interface {
 	Create(context.Context, kms.CreateInput) (kms.Metadata, error)
 	Describe(context.Context, string) (kms.Metadata, error)
 	Change(context.Context, string, string, string, int) (kms.Metadata, error)
+	EnableRotation(context.Context, string, int) error
+	DisableRotation(context.Context, string) error
+	GetRotationStatus(context.Context, string) (kms.RotationStatus, error)
+	ListRotations(context.Context, string, string, int, string) ([]kms.Rotation, string, error)
+	RotateKeyOnDemand(context.Context, string) (string, error)
 	ListKeys(context.Context, int, string) ([]kms.KeyEntry, string, error)
 	ChangeAlias(context.Context, string, string, string) error
 	ListAliases(context.Context, string, int, string) ([]kms.Alias, string, error)
@@ -63,6 +68,11 @@ func New(opts Options) http.Handler {
 		"DisableKey":                      operation(h.changeKey),
 		"ScheduleKeyDeletion":             operation(h.changeKey),
 		"CancelKeyDeletion":               operation(h.changeKey),
+		"EnableKeyRotation":               operation(h.enableRotation),
+		"DisableKeyRotation":              operation(h.disableRotation),
+		"GetKeyRotationStatus":            operation(h.getRotationStatus),
+		"ListKeyRotations":                operation(h.listRotations),
+		"RotateKeyOnDemand":               operation(h.rotateKeyOnDemand),
 		"CreateAlias":                     operation(h.changeAlias),
 		"UpdateAlias":                     operation(h.changeAlias),
 		"DeleteAlias":                     operation(h.changeAlias),

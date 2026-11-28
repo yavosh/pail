@@ -150,6 +150,9 @@ func runScenario(t *testing.T, tg *target, sc scenario, bucket string, vars map[
 			t.Fatalf("step %s uses {%s}, which no earlier response set (%s): record again", st.name, missing[0], prev)
 		}
 		resp, err := tg.do(t.Context(), expanded, bucket)
+		if err == nil && *record && st.awaitRotation {
+			resp, err = awaitKMSRotation(t.Context(), tg, expanded, resp)
+		}
 		if err != nil {
 			t.Fatalf("step %s (%s): %v", st.name, describe(st), err)
 		}
