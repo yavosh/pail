@@ -196,7 +196,7 @@ Review and commit the AWS recording separately; never generate a replacement gol
 The `sts-caller-identity` scenario sends a signed `GetCallerIdentity` request.
 It checks that the account matches the caller ARN and that the response request IDs match.
 Normalization masks the account ID, caller ARN, and caller user ID.
-The deterministic replay test runs the scenario against pail before an AWS fixture exists.
+Replay compares pail with the recorded AWS response.
 
 To record the AWS response, a maintainer can run:
 

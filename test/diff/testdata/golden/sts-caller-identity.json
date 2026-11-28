@@ -1,0 +1,16 @@
+{
+  "scenario": "sts-caller-identity",
+  "exchanges": [
+    {
+      "step": "get-caller-identity",
+      "request": "POST sts ",
+      "fingerprint": "169063d7bf2ee0d4",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/xml",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "GetCallerIdentityResponse\n  GetCallerIdentityResult\n    Arn: {callerArn}\n    UserId: {callerId}\n    Account: {account}\n  ResponseMetadata\n"
+    }
+  ]
+}
