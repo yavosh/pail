@@ -43,10 +43,12 @@ S3, SQS, SNS, KMS, and STS requests use AWS Signature Version 4 (SigV4) with the
 For exceptions, see [S3 authentication](s3-compatibility.md#authentication) and [unsigned SNS links](sqs-sns-compatibility.md#unsigned-links).
 For user sign-in, see [Cognito user pool configuration](cognito-compatibility.md#configure-a-user-pool).
 
-pail accepts a signed request for up to 15 minutes.
-Anyone who captures a request can replay it during that time.
+For requests signed with the `Authorization` header, pail accepts timestamps within 15 minutes of server time.
+Anyone who captures a header-signed request can replay it within that window.
 Bind HTTP to loopback.
 Use [HTTPS](#https) for local tests that cross an untrusted network.
+
+For S3 presigned URL expiry rules, see [SigV4 presigned URLs](s3-compatibility.md#presigned-urls-with-sigv4) and [SigV2 presigned URLs](s3-compatibility.md#presigned-urls-with-sigv2).
 
 Anyone with the keys can subscribe a URL to an SNS topic, including a local network address.
 pail sends HTTP requests to the subscribed URL.

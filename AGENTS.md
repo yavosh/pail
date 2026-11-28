@@ -19,9 +19,13 @@ make fmt             # go fmt and goimports
 go test ./test/      # aws-sdk-go-v2 tests against an in-process pail, path-style and virtual-hosted
 go test ./test/diff  # replay the AWS golden files against pail; see test/diff/README.md
 make lint            # golangci-lint
+make smoke           # build and run client smoke tests
 specs/check.sh       # TLA+ models of internal/store; needs Java and tla2tools.jar (specs/S3Versions.md)
 make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # AWS CLI and boto3 against a real pail
 ```
+
+`make smoke` requires the AWS CLI and a Python environment with Boto3.
+CI runs the same checks in the `smoke` job.
 
 ## Architecture
 

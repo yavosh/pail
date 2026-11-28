@@ -340,7 +340,8 @@ S3 requests use AWS Signature Version 4 (SigV4) with the configured access key p
 - pail accepts any region in the signature.
 - Every `x-amz-*` header must be signed.
 - pail checks a body with a signed SHA-256 payload hash as it reads the body.
-- Like AWS, a captured signed request can be replayed for up to 15 minutes.
+- For requests signed with the `Authorization` header, pail accepts timestamps within 15 minutes of server time.
+  Anyone who captures a header-signed request can replay it within that window.
 - CORS preflight requests, and operations that a public ACL grant allows, need no signature.
 - Presigned URLs and form policies delegate access without sharing the secret key.
 
