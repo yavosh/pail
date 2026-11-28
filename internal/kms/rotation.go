@@ -41,7 +41,7 @@ type Rotation struct {
 	Type          string  `json:"RotationType,omitempty"`
 }
 
-func (k key) validRotation() bool {
+func (k *key) validRotation() bool {
 	if k.Generations == nil {
 		return len(k.Material) == 32 && k.RotationDays == 0 && k.NextRotation == 0
 	}
@@ -72,11 +72,11 @@ func (k key) validRotation() bool {
 	return k.onDemandCount() <= maxOnDemand
 }
 
-func (k key) currentGeneration() int {
+func (k *key) currentGeneration() int {
 	return max(0, len(k.Generations)-1)
 }
 
-func (k key) generation(index int) keyMaterial {
+func (k *key) generation(index int) keyMaterial {
 	if k.Generations == nil {
 		return keyMaterial{Bytes: k.Material}
 	}
@@ -106,7 +106,7 @@ func (k *key) rotateIfDue(now float64) bool {
 	return true
 }
 
-func (k key) onDemandCount() int {
+func (k *key) onDemandCount() int {
 	count := 0
 	for _, material := range k.Generations {
 		if material.Type == onDemandRotation {
