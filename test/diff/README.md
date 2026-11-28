@@ -192,6 +192,7 @@ The recording identity needs permission for the scenario's KMS operations and `k
 Review and commit the AWS recording separately; never generate a replacement golden file from pail.
 
 The `kms-rotation` scenario checks rotation history, historical decryption, and rewrapping a data key.
+It also checks deadlines after repeated enable requests and a change to the rotation period.
 It compares the data-key bytes and material relationships before masking them.
 Local deterministic replay covers this scenario. AWS recording polls for on-demand rotation for up to one minute.
 The scenario creates one key and schedules it for deletion during cleanup.

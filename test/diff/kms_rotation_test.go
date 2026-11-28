@@ -18,6 +18,10 @@ func kmsRotationScenario() scenario {
 		kmsStep("original-data-key", "GenerateDataKey", `{"KeyId":"{keyId}","KeySpec":"AES_256","EncryptionContext":{"purpose":"original"}}`),
 		kmsStep("enable", "EnableKeyRotation", `{"KeyId":"{keyId}","RotationPeriodInDays":90}`),
 		kmsStep("scheduled", "GetKeyRotationStatus", `{"KeyId":"{keyId}"}`),
+		kmsStep("enable-same-period", "EnableKeyRotation", `{"KeyId":"{keyId}","RotationPeriodInDays":90}`),
+		kmsStep("schedule-after-same-period", "GetKeyRotationStatus", `{"KeyId":"{keyId}"}`),
+		kmsStep("change-period", "EnableKeyRotation", `{"KeyId":"{keyId}","RotationPeriodInDays":91}`),
+		kmsStep("schedule-after-period-change", "GetKeyRotationStatus", `{"KeyId":"{keyId}"}`),
 		kmsStep("rotate", "RotateKeyOnDemand", `{"KeyId":"{keyId}"}`),
 		history,
 		kmsStep("current", "DescribeKey", `{"KeyId":"{keyId}"}`),
@@ -119,10 +123,24 @@ func checkKMSRotation(steps []step, responses []response) error {
 		rewrap.SourceKeyMaterialID != first || rewrap.DestinationKeyMaterialID != latest || len(rewrap.Plaintext) != 0 {
 		return errors.New("rewrapping returned unexpected identifiers or plaintext")
 	}
-	scheduled, after, disabled := results["scheduled"], results["schedule-after-rotation"], results["disabled"]
-	if !scheduled.KeyRotationEnabled || scheduled.RotationPeriodInDays != 90 || scheduled.NextRotationDate <= 0 ||
-		!after.KeyRotationEnabled || after.NextRotationDate != scheduled.NextRotationDate || disabled.KeyRotationEnabled {
-		return errors.New("automatic rotation schedule did not remain stable until disabled")
+	scheduled := results["scheduled"]
+	if !scheduled.KeyRotationEnabled || scheduled.RotationPeriodInDays != 90 || scheduled.NextRotationDate <= 0 {
+		return errors.New("enabling 90-day rotation did not set a deadline")
+	}
+	same := results["schedule-after-same-period"]
+	if !same.KeyRotationEnabled || same.RotationPeriodInDays != 90 || same.NextRotationDate != scheduled.NextRotationDate {
+		return errors.New("enabling the same rotation period changed the schedule")
+	}
+	changed := results["schedule-after-period-change"]
+	if !changed.KeyRotationEnabled || changed.RotationPeriodInDays != 91 || changed.NextRotationDate <= scheduled.NextRotationDate {
+		return errors.New("changing to a 91-day period did not set a later deadline")
+	}
+	after := results["schedule-after-rotation"]
+	if !after.KeyRotationEnabled || after.RotationPeriodInDays != 91 || after.NextRotationDate != changed.NextRotationDate {
+		return errors.New("on-demand rotation changed the updated automatic schedule")
+	}
+	if results["disabled"].KeyRotationEnabled {
+		return errors.New("disabling automatic rotation left it enabled")
 	}
 	return nil
 }
