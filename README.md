@@ -1,72 +1,49 @@
 # pail
 
-pail is a small AWS-compatible server written in pure Go. It serves S3, SQS, SNS, KMS, STS, and optional Cognito user pools over HTTP and optional HTTPS. Use it for local testing and personal projects. pail aims for API compatibility over scale. It is a work in progress.
+pail is a lightweight AWS emulator written in pure Go for **local development and testing only**.
+Use the AWS CLI and SDKs to test supported AWS APIs on your machine over HTTP or HTTPS.
+See the [limitations](docs/limitations.md).
 
-## Limitations
+## Supported services
 
-pail isn't a production object store. For what it doesn't do, see [Limitations](docs/limitations.md).
+This README describes the `main` branch. For a tagged version, check the [release notes](https://github.com/yavosh/pail/releases).
 
-## Install
-
-Install pail in one of these ways:
-
-- **Go.** Requires Go 1.27.3 or later.
-
-  ```bash
-  go install github.com/yavosh/pail/cmd/pail@latest
-  ```
-
-- **Docker.** Release images for Linux amd64 and arm64 are on [GitHub Container Registry](https://github.com/yavosh/pail/pkgs/container/pail). The image listens on port 9000 and stores objects in the `/data` volume.
-
-  ```bash
-  docker run -p 9000:9000 \
-    -e PAIL_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000 \
-    -e PAIL_SECRET_ACCESS_KEY=example-secret-key \
-    -v pail-data:/data \
-    ghcr.io/yavosh/pail:latest
-  ```
-
-  `latest` tracks the latest stable release. To pin a release, use its version without the `v` prefix, such as `:1.2.3`. For container settings, see [Docker](#docker).
-
-- **Docker Compose.** Run it from a source checkout, because `compose.yaml` builds the image. Set both keys in your shell or in a `.env` file next to `compose.yaml`, and then start the service:
-
-  ```bash
-  export PAIL_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000
-  export PAIL_SECRET_ACCESS_KEY=example-secret-key
-  docker compose up -d
-  ```
-
-- **Release binaries.** Each [GitHub release](https://github.com/yavosh/pail/releases) has `tar.gz` files for Linux and macOS on amd64 and arm64, and a `sha256sums.txt` file.
-
-- **Source.** `make build` writes `./pail`. `make docker` builds the `pail:dev` image.
-
-The keys in these examples are for local use only. Choose your own.
+| Service | What you can test | Compatibility |
+| --- | --- | --- |
+| Amazon S3 | Object storage on disk, versioning, multipart uploads, presigned URLs, and event notifications. | [S3 compatibility](docs/s3-compatibility.md) |
+| Amazon SQS | Standard and FIFO queues, dead-letter queues, and FIFO receive retries. | [SQS compatibility](docs/sqs-sns-compatibility.md#sqs) |
+| Amazon SNS | Standard and FIFO topics, delivery to SQS, and signed HTTP and HTTPS notifications from standard topics. | [SNS compatibility](docs/sqs-sns-compatibility.md#sns) |
+| AWS KMS | Symmetric encryption, data keys, automatic and on-demand key rotation, and data key rewrapping. | [KMS compatibility](docs/kms-compatibility.md) |
+| AWS STS | `GetCallerIdentity` only. | [STS compatibility](docs/sts-compatibility.md) |
+| Amazon Cognito user pools (optional) | Password sign-in and browser sign-in through OIDC or a mock test account picker. | [Cognito user pool compatibility](docs/cognito-compatibility.md) |
 
 ## Quickstart
 
-This quickstart uses the [AWS CLI](https://aws.amazon.com/cli/).
+Run pail with Docker and test it with the [AWS CLI version 2](https://aws.amazon.com/cli/).
 
-1. Start pail with the example keys:
+1. Start pail with the local example credentials.
 
    ```bash
-   export PAIL_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000
-   export PAIL_SECRET_ACCESS_KEY=example-secret-key
-   pail
+   docker run --rm -p 127.0.0.1:9000:9000 \
+     -e PAIL_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000 \
+     -e PAIL_SECRET_ACCESS_KEY=example-secret-key \
+     -v pail-data:/data \
+     ghcr.io/yavosh/pail:latest
    ```
 
-   pail listens on `127.0.0.1:9000` and stores objects in `./data`. If you built from source, run `./pail`. pail stops cleanly on SIGINT or SIGTERM.
+   The `pail-data` volume keeps objects across container runs.
+   To run pail without Docker, see [Install](#install).
 
-2. In a second terminal, give the AWS CLI the same keys and pail's region:
+2. In a second terminal, configure the AWS CLI with the same local credentials.
 
    ```bash
+   unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
    export AWS_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000
    export AWS_SECRET_ACCESS_KEY=example-secret-key
    export AWS_REGION=us-east-1
    ```
 
-   These variables override your AWS profile. In the next step, `--endpoint-url` sends every request to pail, so no request reaches AWS.
-
-3. Create a bucket, upload an object, and list the bucket:
+3. Create a bucket, upload an object, and list the bucket contents.
 
    ```bash
    aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://demo
@@ -74,24 +51,61 @@ This quickstart uses the [AWS CLI](https://aws.amazon.com/cli/).
    aws --endpoint-url http://127.0.0.1:9000 s3 ls s3://demo
    ```
 
-   The last command prints a line for `hello.txt`.
+   Each command sends its request to pail. The last command lists `hello.txt`.
+
+To stop pail, press Control+C in the first terminal.
+
+## Install
+
+- **Docker.** See [Quickstart](#quickstart) to run the container.
+  The release images support Linux amd64 and arm64. See the [pail container package](https://github.com/yavosh/pail/pkgs/container/pail).
+  The `latest` tag tracks the latest stable release. To pin a release, use a tag such as `0.9.0` without the `v` prefix.
+- **Go.** With Go 1.27.3 or later, install pail with the following command.
+
+  ```bash
+  go install github.com/yavosh/pail/cmd/pail@latest
+  ```
+
+- **Release binaries.** Download a `.tar.gz` file for Linux or macOS on amd64 or arm64. Each release includes `sha256sums.txt`. See the [pail releases](https://github.com/yavosh/pail/releases).
+- **Source.** Run `make build` to build the `pail` binary. Run `make docker` to build the `pail:dev` image.
+- **Docker Compose.** Build and run the image from a source checkout.
+  Before starting, replace the port mapping in `compose.yaml` with `"127.0.0.1:9000:9000"` to publish on loopback.
+  Run the following commands. You can also set the keys in a `.env` file next to `compose.yaml`.
+
+  ```bash
+  export PAIL_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000
+  export PAIL_SECRET_ACCESS_KEY=example-secret-key
+  docker compose up -d
+  ```
+
+To start an installed binary, run the following commands. If you built from source, use `./pail`.
+
+```bash
+export PAIL_ACCESS_KEY_ID=AKIAEXAMPLEKEY000000
+export PAIL_SECRET_ACCESS_KEY=example-secret-key
+pail --addr 127.0.0.1:9000
+```
+
+The binary stores objects in `./data` by default.
+Continue with step 2 of the [quickstart](#quickstart) to test it.
 
 ## Configure clients
 
-Give each client pail's endpoint, access key pair, and region. pail accepts any region in a signature. However, `CreateBucket` rejects a location constraint for any region other than pail's, which is `us-east-1` by default.
+Configure your AWS CLI or SDK with pail's endpoint, access key pair, and region.
+pail accepts any region in a signature. If you specify a `CreateBucket` location constraint, match pail's region. The default is `us-east-1`.
 
-The examples below use the AWS CLI. An AWS SDK takes the same endpoint, keys, and region. For S3, also turn on path-style addressing, or see [Virtual-hosted style](#virtual-hosted-style).
+For S3 SDK clients, enable path-style addressing or configure [virtual-hosted style](#virtual-hosted-style).
 
 ### AWS CLI
 
-To skip `--endpoint-url` on each command, set `AWS_ENDPOINT_URL` once:
+Set `AWS_ENDPOINT_URL` to use pail as the default endpoint in the current shell.
 
 ```bash
 export AWS_ENDPOINT_URL=http://127.0.0.1:9000
 aws s3 ls
 ```
 
-Presigned URLs work with pail:
+To generate a presigned URL for the object from the quickstart, run the following command.
 
 ```bash
 aws s3 presign s3://demo/hello.txt
@@ -99,53 +113,52 @@ aws s3 presign s3://demo/hello.txt
 
 ### SQS
 
-Point the AWS CLI at the same endpoint as S3. SQS requests use the signing scope `sqs`, and pail routes them by that scope. Pass `--endpoint-url`, or set `AWS_ENDPOINT_URL_SQS`:
+For SQS, use the same endpoint as S3. Pass the endpoint with `--endpoint-url` or set `AWS_ENDPOINT_URL_SQS`. pail routes requests with the `sqs` signing scope to SQS.
 
 ```bash
 aws --endpoint-url http://127.0.0.1:9000 sqs create-queue --queue-name demo
 ```
 
-pail supports FIFO queues (names that end in `.fifo`, with `FifoQueue=true`) and dead-letter queues (`RedrivePolicy` and `RedriveAllowPolicy`). See [SQS and SNS compatibility](docs/sqs-sns-compatibility.md).
+For FIFO queues, use names ending in `.fifo` and set `FifoQueue=true`. Configure dead-letter queues with `RedrivePolicy` and `RedriveAllowPolicy`. See [SQS compatibility](docs/sqs-sns-compatibility.md#sqs).
 
-Boolean attributes accept `True` and `False` on SQS queues, SNS FIFO topics, and SNS subscriptions. Responses use lowercase values.
+On SQS queues, SNS FIFO topics, and SNS subscriptions, boolean attributes accept `True` and `False`. Responses use lowercase values.
 
-FIFO consumers can retry `ReceiveMessage` with `ReceiveRequestAttemptId` to retrieve the same unmodified messages within five minutes.
+To retry a FIFO receive within five minutes, pass the same `ReceiveRequestAttemptId` to `ReceiveMessage`. The retry returns the same messages if they haven't changed.
 
-Queue URLs use account `000000000000` and the host of the request that returned them, for example `http://127.0.0.1:9000/000000000000/demo`. A queue URL works with any host name that reaches pail.
+A queue URL includes the request host and account `000000000000`, as in `http://127.0.0.1:9000/000000000000/demo`. You can use any host that reaches pail.
 
 ### SNS
 
-Point the AWS CLI at the same endpoint as S3 and SQS. SNS requests use the signing scope `sns`. Pass `--endpoint-url`, or set `AWS_ENDPOINT_URL_SNS`:
+For SNS, use the same endpoint as S3 and SQS. Pass the endpoint with `--endpoint-url` or set `AWS_ENDPOINT_URL_SNS`. SNS requests use the `sns` signing scope.
 
 ```bash
 aws --endpoint-url http://127.0.0.1:9000 sns create-topic --name demo
 ```
 
-A topic ARN is `arn:aws:sns:<region>:000000000000:<name>`. To receive messages, subscribe one of these:
+A topic ARN has the format `arn:aws:sns:<region>:000000000000:<name>`. To receive messages from a standard topic, subscribe a queue or a URL.
 
-- A queue, with protocol `sqs` and the queue's ARN. pail confirms the subscription at once and doesn't check the queue policy.
-- A URL, with protocol `http` or `https`. pail posts a `SubscriptionConfirmation` to the URL, and the endpoint confirms through its `SubscribeURL`. pail then posts notifications in the background, with retries.
+- For a queue, use the `sqs` protocol and the queue ARN. pail confirms the subscription immediately without checking the queue policy.
+- For a URL, use the `http` or `https` protocol. pail posts a `SubscriptionConfirmation` to the URL. Confirm the subscription using its `SubscribeURL`. pail then posts notifications in the background and retries failed deliveries.
 
-SNS FIFO topics use `.fifo` names and `FifoTopic=true`. They deliver ordered messages to SQS FIFO queues and also support standard queues. Publishes require `MessageGroupId` and either `MessageDeduplicationId` or content-based deduplication.
+For an SNS FIFO topic, use a name ending in `.fifo` and set `FifoTopic=true`. Subscribe SQS FIFO queues for ordered delivery. FIFO topics also support standard queues. Pass `MessageGroupId` when you publish. Pass `MessageDeduplicationId` unless the topic uses content-based deduplication.
 
 A subscription `RedrivePolicy` sends failed deliveries to an SQS dead-letter queue.
-Live AWS callback recordings cover HTTPS delivery, signatures, filtering, retries, and unsubscribe behavior. See the [differential suite](test/diff/README.md).
+For AWS comparisons of HTTPS delivery, signatures, filtering, retries, and unsubscribe behavior, see the [differential test suite](test/diff/README.md).
 
-Filter policies limit what a subscription receives. A `DeliveryPolicy` sets the retries, rate, and content type of HTTP and HTTPS deliveries. See [SQS and SNS compatibility](docs/sqs-sns-compatibility.md).
+Use a filter policy to limit which messages a subscription receives. Set `DeliveryPolicy` to control retries, rate, and content type for HTTP and HTTPS delivery. See [SNS compatibility](docs/sqs-sns-compatibility.md#sns).
 
 ### KMS
 
-Point your AWS KMS client at the same endpoint. Requests use signing scope `kms`.
-Pass `--endpoint-url`, or set `AWS_ENDPOINT_URL_KMS`:
+For KMS, use the same endpoint as S3. Pass the endpoint with `--endpoint-url` or set `AWS_ENDPOINT_URL_KMS`. KMS requests use the `kms` signing scope.
 
 ```bash
 aws --endpoint-url http://127.0.0.1:9000 kms create-key --description demo
 ```
 
-pail supports persistent symmetric keys, aliases, tags, key states, and real encryption with encryption context.
-It supports automatic and on-demand rotation and rewraps data keys with the current key material.
-It also generates data keys and random bytes. See [KMS compatibility](docs/kms-compatibility.md).
-S3, SQS, and SNS encryption settings do not call KMS yet.
+pail persists symmetric keys, aliases, tags, and key states.
+Use KMS to encrypt data with an encryption context, generate data keys or random bytes, and rotate keys.
+Use `ReEncrypt` to rewrap data keys with current key material.
+S3, SQS, and SNS encryption settings do not call KMS. See [KMS compatibility](docs/kms-compatibility.md).
 
 ### STS
 
@@ -159,27 +172,31 @@ For request formats and response fields, see [STS compatibility](docs/sts-compat
 
 ### Cognito user pools
 
-Set `--cognito-config` to load local pools and app clients. Point your Cognito SDK at the pool's auth hostname for `InitiateAuth` with `USER_PASSWORD_AUTH`.
-Browsers can sign in through an OIDC provider or an opt-in mock sign-in page for test accounts.
-Both browser and password sign-in issue RS256-signed tokens that apps verify with the pool's JWKS. [Cognito setup and compatibility](docs/cognito-compatibility.md)
+Set `--cognito-config` to load local user pools and app clients.
+For password sign-in, point your SDK at the pool's authentication hostname and call `InitiateAuth` with `USER_PASSWORD_AUTH`.
+For browser sign-in, configure an OIDC provider or enable the mock sign-in page for test accounts.
+Both flows issue RS256-signed tokens. Your app can verify them with the pool's JSON Web Key Set (JWKS).
+See [Cognito user pool configuration](docs/cognito-compatibility.md#configure-a-user-pool).
 
 ### Browser form uploads
 
-To let a browser upload directly to pail, follow these steps:
+Use a presigned form to upload directly from a browser to pail.
 
-1. Set bucket CORS rules that allow your application's origin and the `POST` method:
+1. Set bucket CORS rules that allow your application's origin and the `POST` method.
 
    ```bash
    aws --endpoint-url http://127.0.0.1:9000 s3api put-bucket-cors --bucket demo --cors-configuration \
      '{"CORSRules":[{"AllowedOrigins":["https://app.example.com"],"AllowedMethods":["POST"],"AllowedHeaders":["*"]}]}'
    ```
 
-2. On your backend, create a presigned `POST` form with an AWS SDK. Sign it with Signature Version 4. Form policies require it.
-3. Return the form's URL and fields to the browser. In the browser, add each field to a `FormData` object, add the file last, and send the form to the URL.
+2. On your backend, use an AWS SDK to create a presigned `POST` form. Sign the form policy with Signature Version 4.
+3. Return the form's URL and fields to the browser.
+4. In the browser, add the fields to a `FormData` object. Add the file last.
+5. Send the form to the URL.
 
 ### Virtual-hosted style
 
-The settings above send path-style requests, such as `http://127.0.0.1:9000/<bucket>/<key>`. To also accept virtual-hosted-style requests, start pail with `--domain localhost`. pail then serves `http://<bucket>.localhost:9000/<key>`. Your client must resolve `<bucket>.localhost` to pail.
+By default, pail accepts path-style requests such as `http://127.0.0.1:9000/<bucket>/<key>`. To enable virtual-hosted-style requests, start pail with `--domain localhost`. Use `http://<bucket>.localhost:9000/<key>` and make sure the hostname resolves to pail.
 
 ## Supported operations
 
@@ -206,22 +223,22 @@ The settings above send path-style requests, such as `http://127.0.0.1:9000/<buc
 | STS | `GetCallerIdentity` |
 | Cognito user pools | `InitiateAuth` with `USER_PASSWORD_AUTH`, OIDC discovery, JWKS, and federated authorization code flow |
 
-pail also verifies checksums, honors conditional headers, and accepts `aws-chunked` streaming uploads. A multipart object can hold up to 10,000 parts of 5 GiB (48.8 TiB), as on AWS. For limits and exact behavior, see [S3 compatibility](docs/s3-compatibility.md) and [SQS and SNS compatibility](docs/sqs-sns-compatibility.md).
+For S3 requests, pail verifies checksums, applies conditional headers, and accepts `aws-chunked` streaming uploads. A multipart object can hold up to 10,000 parts of 5 GiB each, for a total of 48.8 TiB. See the [S3 compatibility details](docs/s3-compatibility.md).
 
 ## Authentication
 
 - S3, SQS, SNS, KMS, and STS requests use AWS Signature Version 4 (SigV4) with the configured access key pair.
 - Presigned URLs accept SigV4 and Signature Version 2 (SigV2). Form policies require SigV4. SigV2 `Authorization` headers aren't supported.
-- CORS preflight requests, and operations that a public ACL grant allows, need no signature.
-- The SNS `SubscribeURL` and `UnsubscribeURL` links need no signature, as on AWS. A link confirms a subscription with its token, or removes a subscription that was confirmed through its link.
+- CORS preflight requests and operations allowed by a public ACL grant need no signature.
+- The SNS `SubscribeURL` and `UnsubscribeURL` links need no signature. Use `SubscribeURL` to confirm a subscription with its token. Use `UnsubscribeURL` to remove a subscription that you confirmed through its link.
 
-Like AWS, pail accepts a signed request for up to 15 minutes, so anyone who captures one can replay it in that window. Bind HTTP to loopback and use [HTTPS](#https) across untrusted networks.
+pail accepts a signed request for up to 15 minutes. Anyone who captures a request can replay it during that time. Bind HTTP to loopback. Use [HTTPS](#https) for local tests that cross an untrusted network.
 
-Anyone with the keys can subscribe any URL to an SNS topic, and pail then sends HTTP requests to that URL. That includes addresses on your local network, which AWS refuses.
+Anyone with the keys can subscribe a URL to an SNS topic, including a local network address. pail sends HTTP requests to the subscribed URL.
 
 ## Configuration
 
-Each setting is a flag with a `PAIL_*` environment variable fallback. A flag overrides its variable. An empty variable counts as unset.
+Set options with command-line flags or `PAIL_*` environment variables. Flags take precedence. pail treats empty environment variables as unset.
 
 | Flag | Variable | Default | Description |
 | --- | --- | --- | --- |
@@ -237,53 +254,54 @@ Each setting is a flag with a `PAIL_*` environment variable fallback. A flag ove
 | `--log-level` | `PAIL_LOG_LEVEL` | `info` | One of `debug`, `info`, `warn`, `error`. Case-insensitive. |
 | `--sns-tls-skip-verify` | `PAIL_SNS_TLS_SKIP_VERIFY` | `false` | Do not verify the certificates of HTTPS SNS subscription endpoints. Use it only for local testing: it removes server authentication for every HTTPS subscription. |
 | `--cognito-config` | `PAIL_COGNITO_CONFIG` | empty | Path to the local Cognito user pool configuration. An empty value disables Cognito. |
-| `--healthcheck` | none | off | Check that a pail at `--addr` answers `/_pail/health`, then exit. Needs no keys. |
+| `--healthcheck` | none | off | Check the `/_pail/health` endpoint at `--addr`, then exit. The check needs no keys. |
 | `--version` | none | none | Print the build version and exit. |
 
-If a key is empty, pail exits with an error that names the missing setting. To keep the secret key out of process lists, set `PAIL_SECRET_ACCESS_KEY` instead of passing `--secret-key`.
+If a key is empty, pail exits with an error that names the missing setting. Set `PAIL_SECRET_ACCESS_KEY` to keep the secret key out of process lists.
 
 ### HTTPS
 
-Set all three TLS options to add an HTTPS listener. For example:
+Add an HTTPS listener by setting the TLS address, certificate, and key.
 
 ```bash
 pail --add-tls-addr 127.0.0.1:9443 --tls-cert server.pem --tls-key server-key.pem
 ```
 
 `--add-tls-add` is an alias for `--add-tls-addr`. Both listeners serve the same APIs and share data.
-Clients choose which endpoint to use. For HTTPS, trust the certificate's issuing CA and use a hostname it covers.
+For HTTPS clients, trust the issuing certificate authority and use a hostname that the certificate covers.
 
 ### Docker
 
 - The image sets `PAIL_ADDR=0.0.0.0:9000` and `PAIL_DATA=/data`.
-- To change the listen address, set `PAIL_ADDR` with `-e`. Don't pass `--addr` after the image name. The container healthcheck reads `PAIL_ADDR`, so an `--addr` argument leaves the container unhealthy.
-- To add HTTPS, set `PAIL_ADD_TLS_ADDR=0.0.0.0:9443` and publish it with `-p 9443:9443`.
+- To change the listen address, set `PAIL_ADDR` with `-e`.
+  Changing the address only with `--addr` leaves the health check pointing at the address in `PAIL_ADDR`.
+- To add HTTPS, set `PAIL_ADD_TLS_ADDR=0.0.0.0:9443`. Publish the port on loopback with `-p 127.0.0.1:9443:9443`.
   Mount the PEM files read-only and set `PAIL_TLS_CERT` and `PAIL_TLS_KEY` to their container paths.
   The container user, UID 65532, needs read access to both files.
-- The container runs as a non-root user, UID 65532. A named volume works as is. A bind mount must be owned by that user, for example, `chown 65532 ./data`.
+- The container runs as UID 65532. A named volume needs no setup. For a bind mount, give UID 65532 ownership of the directory, as in `chown 65532 ./data`.
 
 ### Health check
 
-`GET /_pail/health` returns `200` and needs no credentials.
+`GET /_pail/health` returns `200` without requiring credentials.
 
-`pail --healthcheck` calls that endpoint over HTTP at the `--addr` address. It exits 0 when the endpoint answers `200`, and exits 1 with an error otherwise. It needs no keys. A wildcard address, such as `0.0.0.0:9000`, is checked on loopback.
+Run `pail --healthcheck` to check the endpoint over HTTP at `--addr`. The command exits with status `0` for a `200` response. Otherwise, it reports an error and exits with status `1`. For a wildcard address such as `0.0.0.0:9000`, the command checks loopback.
 
 ```bash
 PAIL_ADDR=127.0.0.1:9000 pail --healthcheck
 ```
 
-The Docker image and `compose.yaml` use `pail --healthcheck` as the container healthcheck, because the image has no `curl`.
+The Docker image and `compose.yaml` use `pail --healthcheck` for the container health check.
 
 ## Development
 
-For project guidance, see [AGENTS.md](AGENTS.md). For Go style references, see [Go code style](docs/code-style.md).
+For project conventions, see the [repository guidelines](AGENTS.md). For Go style references, see [Go code style](docs/code-style.md).
 
 For persisted files and version transitions, see [Storage layout](docs/storage.md).
 
-- `go test ./...` runs the unit tests and the aws-sdk-go-v2 tests.
-- `make smoke` builds pail, starts it, and runs the AWS CLI and boto3 against it. It needs the AWS CLI and a Python that can import boto3. CI runs it as the `smoke` job.
-- The CI `docker` job builds the image, starts it, waits for its healthcheck, and runs the AWS CLI against it.
+- Run `go test ./...` for the unit tests and AWS SDK for Go v2 tests.
+- Run `make smoke` to build and start pail, then test it with the AWS CLI and Boto3. Install the AWS CLI and Boto3 first. CI runs these tests in the `smoke` job.
+- The CI `docker` job builds the image and starts the container. After the health check passes, the job tests the container with the AWS CLI.
 
 ## License
 
-pail is released under the MIT License. See [`LICENSE`](LICENSE).
+pail uses the [MIT License](LICENSE).

@@ -1,8 +1,7 @@
 # Limitations
 
-This page lists what pail doesn't do. For setup and a summary, see the [README](../README.md).
-
-pail isn't a production object store:
+Use pail only for local development and testing.
+For setup, see the [quickstart](../README.md#quickstart).
 
 - It has no clustering, replication, or multi-tenant support.
 - It serves one access key pair and one region.
