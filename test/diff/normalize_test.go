@@ -174,8 +174,7 @@ func normalize(st step, bucket string, r response) exchange {
 	return ex
 }
 
-// normalizeService normalizes an SQS, SNS, or KMS response. The scenario name, the
-// endpoint, UUIDs, and account IDs become placeholders.
+// normalizeService replaces run-specific values in a non-S3 response.
 func normalizeService(st step, name string, r response) exchange {
 	ex := exchange{Step: st.name, Request: describe(st), Fingerprint: fingerprint(st), Status: r.status, Headers: map[string]string{}}
 	var body string
@@ -190,7 +189,11 @@ func normalizeService(st step, name string, r response) exchange {
 			body = "unparsable JSON: " + err.Error()
 		}
 	} else {
-		body, _, err = canonicalXML(string(r.body))
+		body = string(r.body)
+		if st.service == "sts" && r.status == http.StatusOK {
+			body = maskSTSIdentity(r.body)
+		}
+		body, _, err = canonicalXML(body)
 		if err != nil {
 			body = "unparsable XML: " + err.Error()
 		}

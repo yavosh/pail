@@ -1,6 +1,6 @@
 # pail
 
-pail is a small AWS-compatible server written in pure Go. It serves S3, SQS, SNS, KMS, and optional Cognito user pools over HTTP and optional HTTPS. Use it for local testing and personal projects. pail aims for API compatibility over scale. It is a work in progress.
+pail is a small AWS-compatible server written in pure Go. It serves S3, SQS, SNS, KMS, STS, and optional Cognito user pools over HTTP and optional HTTPS. Use it for local testing and personal projects. pail aims for API compatibility over scale. It is a work in progress.
 
 ## Limitations
 
@@ -146,6 +146,16 @@ pail supports persistent symmetric keys, aliases, tags, key states, and real enc
 It also generates data keys and random bytes. See [KMS compatibility](docs/kms-compatibility.md).
 S3, SQS, and SNS encryption settings do not call KMS yet.
 
+### STS
+
+Use `GetCallerIdentity` to retrieve the account and ARN associated with pail's configured credentials.
+
+```bash
+aws --endpoint-url http://127.0.0.1:9000 sts get-caller-identity
+```
+
+For request formats and response fields, see [STS compatibility](docs/sts-compatibility.md).
+
 ### Cognito user pools
 
 Set `--cognito-config` to load local pools and app clients. Point your Cognito SDK at the pool's auth hostname for `InitiateAuth` with `USER_PASSWORD_AUTH`.
@@ -191,13 +201,14 @@ The settings above send path-style requests, such as `http://127.0.0.1:9000/<buc
 | KMS keys | `CreateKey`, `DescribeKey`, `ListKeys`, `UpdateKeyDescription`, `EnableKey`, `DisableKey`, `ScheduleKeyDeletion`, `CancelKeyDeletion` |
 | KMS aliases, tags, and policies | `CreateAlias`, `UpdateAlias`, `DeleteAlias`, `ListAliases`, `TagResource`, `UntagResource`, `ListResourceTags`, `GetKeyPolicy`, `PutKeyPolicy`, `ListKeyPolicies` |
 | KMS cryptography | `Encrypt`, `Decrypt`, `ReEncrypt`, `GenerateDataKey`, `GenerateDataKeyWithoutPlaintext`, `GenerateRandom` |
+| STS | `GetCallerIdentity` |
 | Cognito user pools | `InitiateAuth` with `USER_PASSWORD_AUTH`, OIDC discovery, JWKS, and federated authorization code flow |
 
 pail also verifies checksums, honors conditional headers, and accepts `aws-chunked` streaming uploads. A multipart object can hold up to 10,000 parts of 5 GiB (48.8 TiB), as on AWS. For limits and exact behavior, see [S3 compatibility](docs/s3-compatibility.md) and [SQS and SNS compatibility](docs/sqs-sns-compatibility.md).
 
 ## Authentication
 
-- S3, SQS, SNS, and KMS requests use AWS Signature Version 4 (SigV4) with the configured access key pair.
+- S3, SQS, SNS, KMS, and STS requests use AWS Signature Version 4 (SigV4) with the configured access key pair.
 - Presigned URLs accept SigV4 and Signature Version 2 (SigV2). Form policies require SigV4. SigV2 `Authorization` headers aren't supported.
 - CORS preflight requests, and operations that a public ACL grant allows, need no signature.
 - The SNS `SubscribeURL` and `UnsubscribeURL` links need no signature, as on AWS. A link confirms a subscription with its token, or removes a subscription that was confirmed through its link.

@@ -307,6 +307,7 @@ pail supports `GetBucketAcl`, `PutBucketAcl`, `GetObjectAcl`, and `PutObjectAcl`
 ## Expected bucket owner
 
 pail serves one account, `000000000000`. It checks `x-amz-expected-bucket-owner` after authentication and before the operation runs, so a failed check changes nothing.
+To retrieve the account ID, call [`GetCallerIdentity`](sts-compatibility.md) with the same access key pair.
 
 - A value that isn't exactly 12 digits returns `400 InvalidBucketOwnerAWSAccountID`.
 - A 12-digit value other than the account returns `403 AccessDenied`.

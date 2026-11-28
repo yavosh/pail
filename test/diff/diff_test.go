@@ -1,4 +1,4 @@
-// Package diff compares pail with AWS S3, SQS, SNS, KMS, and Cognito over HTTP.
+// Package diff compares pail with AWS S3, SQS, SNS, KMS, STS, and Cognito over HTTP.
 // Record mode writes golden files from AWS. Replay compares an in-process pail.
 package diff
 

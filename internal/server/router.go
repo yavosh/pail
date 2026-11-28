@@ -14,16 +14,17 @@ import (
 	"github.com/yavosh/pail/internal/sigv4"
 	"github.com/yavosh/pail/internal/snsapi"
 	"github.com/yavosh/pail/internal/sqsapi"
+	"github.com/yavosh/pail/internal/stsapi"
 	"github.com/yavosh/pail/internal/topic"
 )
 
 // router sends each request to one service without reading the body.
 type router struct {
-	s3, sqs, sns, kms http.Handler
-	identity          *cognito.Engine
+	s3, sqs, sns, kms, sts http.Handler
+	identity               *cognito.Engine
 }
 
-// NewHandler routes S3, SQS, SNS, KMS, and optional Cognito user pool requests.
+// NewHandler routes AWS service requests to their handlers.
 func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics *topic.Engine, keys kmsapi.Keys, identity *cognito.Engine) http.Handler {
 	return &router{
 		s3: s3api.New(s3api.Options{
@@ -38,6 +39,7 @@ func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics 
 		sqs:      sqsapi.New(sqsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Queues: queues}),
 		sns:      snsapi.New(snsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Topics: topics}),
 		kms:      kmsapi.New(kmsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Keys: keys}),
+		sts:      stsapi.New(cfg.AccessKeyID, cfg.SecretAccessKey),
 		identity: identity,
 	}
 }
@@ -116,6 +118,8 @@ func (rt *router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rt.sns.ServeHTTP(w, r)
 	case service == "kms":
 		rt.kms.ServeHTTP(w, r)
+	case service == "sts":
+		rt.sts.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), "TrentService."):
 		rt.kms.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), "AmazonSQS."):

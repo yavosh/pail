@@ -14,7 +14,7 @@ func TestRouter(t *testing.T) {
 	named := func(name string) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(name)) })
 	}
-	rt := &router{s3: named("s3"), sqs: named("sqs"), sns: named("sns"), kms: named("kms")}
+	rt := &router{s3: named("s3"), sqs: named("sqs"), sns: named("sns"), kms: named("kms"), sts: named("sts")}
 
 	tests := []struct {
 		name, method, target, authorization, amzTarget, want string
@@ -22,10 +22,11 @@ func TestRouter(t *testing.T) {
 		{"sqs scope", "", "/", fmt.Sprintf(auth, "sqs"), "", "sqs"},
 		{"sns scope", "", "/", fmt.Sprintf(auth, "sns"), "", "sns"},
 		{"kms scope", "", "/", fmt.Sprintf(auth, "kms"), "", "kms"},
+		{"sts scope", "", "/", fmt.Sprintf(auth, "sts"), "", "sts"},
 		{"unsigned kms target", "", "/", "", "TrentService.CreateKey", "kms"},
 		{"s3 scope with kms target", "", "/", fmt.Sprintf(auth, "s3"), "TrentService.CreateKey", "s3"},
 		{"s3 scope", "", "/b/k", fmt.Sprintf(auth, "s3"), "", "s3"},
-		{"other scope", "", "/", fmt.Sprintf(auth, "sts"), "", "s3"},
+		{"other scope", "", "/", fmt.Sprintf(auth, "ec2"), "", "s3"},
 		{"unsigned sqs target", "", "/", "", "AmazonSQS.ListQueues", "sqs"},
 		{"unsigned root", "", "/", "", "", "s3"},
 		{"presigned s3", "", "/b/k?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKID%2F20261009%2Fus-east-1%2Fs3%2Faws4_request", "", "", "s3"},
