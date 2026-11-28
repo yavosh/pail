@@ -19,9 +19,13 @@ make fmt             # go fmt and goimports
 go test ./test/      # aws-sdk-go-v2 tests against an in-process pail, path-style and virtual-hosted
 go test ./test/diff  # replay the AWS golden files against pail; see test/diff/README.md
 make lint            # golangci-lint
+make smoke           # build and run client smoke tests
 specs/check.sh       # TLA+ models of internal/store; needs Java and tla2tools.jar (specs/S3Versions.md)
 make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # AWS CLI and boto3 against a real pail
 ```
+
+`make smoke` requires the AWS CLI and a Python environment with Boto3.
+CI runs the same checks in the `smoke` job.
 
 ## Architecture
 
@@ -128,6 +132,7 @@ make build && PYTHON="uv run --with boto3==1.42.97 python" scripts/smoke.sh   # 
 
 - Update `README.md`, `docs/s3-compatibility.md`, `docs/sqs-sns-compatibility.md`, `docs/limitations.md`, and `AGENTS.md` in the same PR as the change. Stale docs are a bug.
 - `README.md` summarizes pail. Exact S3 behavior, limits, and AWS differences go in `docs/s3-compatibility.md`. What pail doesn't do goes in `docs/limitations.md`.
+- Client setup and examples go in `docs/client-setup.md`. Server setup and settings go in `docs/configuration.md`.
 - Exact SQS and SNS behavior goes in `docs/sqs-sns-compatibility.md`.
 - Exact KMS behavior goes in `docs/kms-compatibility.md`. The standalone service does not enable S3, SQS, or SNS encryption.
 - Exact STS behavior goes in `docs/sts-compatibility.md`.

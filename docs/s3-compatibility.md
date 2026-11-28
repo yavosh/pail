@@ -7,7 +7,7 @@ For queue and topic attributes, see [SQS and SNS compatibility](sqs-sns-compatib
 ## Requests
 
 - Path-style requests work on both listeners and share the same buckets.
-  The default endpoint is `http://127.0.0.1:9000/<bucket>/<key>`. [HTTPS configuration](../README.md#https)
+  The default endpoint is `http://127.0.0.1:9000/<bucket>/<key>`. [HTTPS configuration](configuration.md#https)
 - With [Cognito enabled](cognito-compatibility.md), use a separate hostname for S3 clients and public S3 URLs.
 - Virtual-hosted-style requests work when `--domain` is set. For example, with `--domain localhost`, pail serves `http://<bucket>.localhost:9000/<key>`.
 - An operation that pail doesn't support returns `501 NotImplemented` with an S3 XML error.
@@ -340,7 +340,8 @@ S3 requests use AWS Signature Version 4 (SigV4) with the configured access key p
 - pail accepts any region in the signature.
 - Every `x-amz-*` header must be signed.
 - pail checks a body with a signed SHA-256 payload hash as it reads the body.
-- Like AWS, a captured signed request can be replayed for up to 15 minutes.
+- For requests signed with the `Authorization` header, pail accepts timestamps within 15 minutes of server time.
+  Anyone who captures a header-signed request can replay it within that window.
 - CORS preflight requests, and operations that a public ACL grant allows, need no signature.
 - Presigned URLs and form policies delegate access without sharing the secret key.
 
