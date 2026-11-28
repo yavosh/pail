@@ -6,11 +6,17 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"unicode/utf8"
 )
 
-const blobPrefix = "pail-kms\x01"
+const (
+	blobPrefix          = "pail-kms\x01"
+	generationPrefix    = "pail-kms\x02"
+	legacyHeaderSize    = len(blobPrefix) + 36
+	versionedHeaderSize = legacyHeaderSize + 8
+)
 
 // CryptoInput describes encryption, decryption, or data key generation.
 type CryptoInput struct {
@@ -70,7 +76,8 @@ func (e *Engine) Encrypt(ctx context.Context, in CryptoInput) (CryptoResult, err
 }
 
 func (e *Engine) encrypt(k key, plaintext []byte, context map[string]string) (CryptoResult, error) {
-	block, err := aes.NewCipher(k.Material)
+	generation := k.currentGeneration()
+	block, err := aes.NewCipher(k.generation(generation).Bytes)
 	if err != nil {
 		return CryptoResult{}, err
 	}
@@ -79,13 +86,16 @@ func (e *Engine) encrypt(k key, plaintext []byte, context map[string]string) (Cr
 		return CryptoResult{}, err
 	}
 	header := []byte(blobPrefix + k.ID)
+	if generation != 0 {
+		header = binary.BigEndian.AppendUint64([]byte(generationPrefix+k.ID), uint64(generation))
+	}
 	return CryptoResult{
 		KeyID: e.arn("key/" + k.ID), Algorithm: "SYMMETRIC_DEFAULT",
 		CiphertextBlob: aead.Seal(header, nil, plaintext, e.aad(header, context)),
 	}, nil
 }
 
-// aad binds the format, key ID, region, account, and canonical context to the ciphertext.
+// aad binds the header, region, account, and canonical context to the ciphertext.
 func (e *Engine) aad(header []byte, context map[string]string) []byte {
 	if len(context) == 0 {
 		context = map[string]string{}
@@ -109,11 +119,17 @@ func (e *Engine) Decrypt(ctx context.Context, in CryptoInput) (CryptoResult, err
 }
 
 func (e *Engine) decrypt(in CryptoInput) (CryptoResult, error) {
-	const headerSize = len(blobPrefix) + 36
-	if len(in.Data) < headerSize+12+16 || len(in.Data) > 6144 || !bytes.HasPrefix(in.Data, []byte(blobPrefix)) {
+	headerSize := legacyHeaderSize
+	switch {
+	case bytes.HasPrefix(in.Data, []byte(generationPrefix)):
+		headerSize = versionedHeaderSize
+	case !bytes.HasPrefix(in.Data, []byte(blobPrefix)):
 		return CryptoResult{}, fail("InvalidCiphertextException", "invalid ciphertext")
 	}
-	id := string(in.Data[len(blobPrefix):headerSize])
+	if len(in.Data) < headerSize+12+16 || len(in.Data) > 6144 {
+		return CryptoResult{}, fail("InvalidCiphertextException", "invalid ciphertext")
+	}
+	id := string(in.Data[len(blobPrefix):legacyHeaderSize])
 	if !keyIDPattern.MatchString(id) {
 		return CryptoResult{}, fail("InvalidCiphertextException", "invalid ciphertext")
 	}
@@ -133,7 +149,15 @@ func (e *Engine) decrypt(in CryptoInput) (CryptoResult, error) {
 	if err := active(k); err != nil {
 		return CryptoResult{}, err
 	}
-	block, err := aes.NewCipher(k.Material)
+	var generation uint64
+	if headerSize == versionedHeaderSize {
+		generation = binary.BigEndian.Uint64(in.Data[legacyHeaderSize:headerSize])
+		if generation == 0 || generation > uint64(k.currentGeneration()) {
+			return CryptoResult{}, fail("InvalidCiphertextException", "invalid ciphertext")
+		}
+	}
+	material := k.generation(int(generation)).Bytes
+	block, err := aes.NewCipher(material)
 	if err != nil {
 		return CryptoResult{}, err
 	}
@@ -145,7 +169,7 @@ func (e *Engine) decrypt(in CryptoInput) (CryptoResult, error) {
 	if err != nil {
 		return CryptoResult{}, fail("InvalidCiphertextException", "invalid ciphertext")
 	}
-	return CryptoResult{KeyID: e.arn("key/" + k.ID), Plaintext: plaintext, Algorithm: "SYMMETRIC_DEFAULT", KeyMaterialID: materialID(k), KeyOrigin: "AWS_KMS"}, nil
+	return CryptoResult{KeyID: e.arn("key/" + k.ID), Plaintext: plaintext, Algorithm: "SYMMETRIC_DEFAULT", KeyMaterialID: materialID(material), KeyOrigin: "AWS_KMS"}, nil
 }
 
 // ReEncrypt decrypts and encrypts under one lock, including both key state checks.
@@ -172,7 +196,7 @@ func (e *Engine) ReEncrypt(ctx context.Context, source, destination CryptoInput)
 		return CryptoResult{}, "", err
 	}
 	result, err := e.encrypt(k, decrypted.Plaintext, destination.Context)
-	result.KeyMaterialID = materialID(k)
+	result.KeyMaterialID = materialID(k.generation(k.currentGeneration()).Bytes)
 	result.SourceKeyMaterialID = decrypted.KeyMaterialID
 	return result, decrypted.KeyID, err
 }
@@ -203,7 +227,7 @@ func (e *Engine) GenerateDataKey(ctx context.Context, in CryptoInput, size int, 
 		return CryptoResult{}, err
 	}
 	result.Algorithm = ""
-	result.KeyMaterialID = materialID(k)
+	result.KeyMaterialID = materialID(k.generation(k.currentGeneration()).Bytes)
 	result.KeyOrigin = "AWS_KMS"
 	if plaintext {
 		result.Plaintext = data

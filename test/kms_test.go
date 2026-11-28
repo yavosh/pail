@@ -255,7 +255,7 @@ func TestKMSValidation(t *testing.T) {
 			return err
 		}},
 		{"unsupported operation", "UnsupportedOperationException", func() error {
-			_, err := c.EnableKeyRotation(t.Context(), &kms.EnableKeyRotationInput{KeyId: k.KeyId})
+			_, err := c.GetPublicKey(t.Context(), &kms.GetPublicKeyInput{KeyId: k.KeyId})
 			return err
 		}},
 		{"unsupported describe grant", "UnsupportedOperationException", func() error {

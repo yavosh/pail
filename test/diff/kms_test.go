@@ -56,7 +56,8 @@ func maskKMSResponse(body []byte) []byte {
 	mask = func(object map[string]any) {
 		for key, value := range object {
 			switch key {
-			case "CiphertextBlob", "Plaintext", "CreationDate", "LastUpdatedDate", "DeletionDate", "KeyMaterialId", "CurrentKeyMaterialId", "SourceKeyMaterialId", "DestinationKeyMaterialId":
+			case "CiphertextBlob", "Plaintext", "CreationDate", "LastUpdatedDate", "DeletionDate", "RotationDate", "NextRotationDate", "OnDemandRotationStartDate",
+				"KeyMaterialId", "CurrentKeyMaterialId", "SourceKeyMaterialId", "DestinationKeyMaterialId":
 				object[key] = "<volatile>"
 			default:
 				if nested, ok := value.(map[string]any); ok {

@@ -191,6 +191,17 @@ AWS does not support immediate key deletion. Key creation and cryptographic requ
 The recording identity needs permission for the scenario's KMS operations and `kms:ScheduleKeyDeletion` for cleanup.
 Review and commit the AWS recording separately; never generate a replacement golden file from pail.
 
+The `kms-rotation` scenario checks rotation history, historical decryption, and rewrapping a data key.
+It compares the data-key bytes and material relationships before masking them.
+Local deterministic replay covers this scenario. AWS recording polls for on-demand rotation for up to one minute.
+The scenario creates one key and schedules it for deletion during cleanup.
+
+A maintainer can record it with the following command.
+
+```bash
+direnv exec . go test ./test/diff -record -run '^TestDiff/kms-rotation$' -v -count=1 -timeout=5m
+```
+
 ## STS
 
 The `sts-caller-identity` scenario sends a signed `GetCallerIdentity` request.

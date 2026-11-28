@@ -43,7 +43,7 @@ See [SQS and SNS compatibility](sqs-sns-compatibility.md) for persistence behavi
 
 ## KMS keys
 
-`kms/state.json` holds the region, key material, key metadata, aliases, tags, policies, and deletion schedules.
+`kms/state.json` holds the region, key material, key metadata, aliases, tags, policies, and schedules.
 The local backend commits this file with mode `0600` through a private temporary file.
 Key material is stored without encryption at rest or HSM protection.
 
@@ -53,7 +53,13 @@ Failed commits leave the in-memory state unchanged.
 Expired keys and their aliases are removed atomically on the next engine operation.
 One state file avoids partial key and alias transitions after a process stops.
 
-Ciphertext starts with a format version and key ID, followed by a random nonce and authenticated ciphertext.
+Before a rotation or schedule change, a key stores its original material in `material`.
+The first such change moves it into generation zero in `generations` and removes the legacy field.
+The last generation is current. Earlier generations are retained until key deletion.
+Older pail binaries reject migrated KMS state at startup.
+
+Ciphertext starts with a format version and key ID. Format v1 uses generation zero.
+Format v2 also stores the generation number in its header. A random nonce and authenticated ciphertext follow the header.
 AES-GCM authenticates the header, region, account, and canonical encryption context.
 Restarting with the same data directory preserves decryption. Opening that directory with a different KMS region fails.
 See [KMS compatibility](kms-compatibility.md).
