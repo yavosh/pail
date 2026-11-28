@@ -1,7 +1,7 @@
 # pail
 
-pail is a lightweight AWS emulator written in pure Go for **local development and testing only**.
-Use the AWS CLI and SDKs to test supported AWS APIs on your machine over HTTP or HTTPS.
+pail is a lightweight AWS simulator written in pure Go for **local development and testing only**.
+Use the AWS CLI or an AWS SDK to send requests over HTTP or HTTPS.
 See the [limitations](docs/limitations.md).
 
 ## Supported services
