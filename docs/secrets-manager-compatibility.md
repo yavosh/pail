@@ -14,8 +14,10 @@ Send SDK and CLI requests to pail's HTTP or HTTPS endpoint with the configured a
 
 pail accepts a secret name or its complete ARN for lookup.
 Secret strings and binary payloads support up to 65,536 bytes.
+Tag keys and values can contain colons. The `aws:` key prefix is reserved.
 The API uses `POST /` with `X-Amz-Target: secretsmanager.<Operation>` and `Content-Type: application/x-amz-json-1.1`.
 The request body limit is 1 MiB.
+Successful `GetSecretValue` responses include `Cache-Control: no-store`.
 
 ## Versions
 

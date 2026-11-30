@@ -207,7 +207,7 @@ direnv exec . go test ./test/diff -record -run '^TestDiff/kms-rotation$' -v -cou
 
 The `secretsmanager-versions` scenario checks version creation, retries, and reads by name, ARN, stage, and ID. It verifies the synthetic string and binary values before masking them. The fixture also masks the ARN and timestamps.
 
-Local deterministic replay covers the scenario. To create the AWS golden file, a maintainer can run:
+The recorded AWS fixture and local deterministic replay cover all ten steps. To rerecord the fixture, a maintainer can run:
 
 ```bash
 direnv exec . go test ./test/diff -record -run '^TestDiff/secretsmanager-versions$' -v -count=1 -timeout=5m

@@ -80,7 +80,6 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = rand.Read(requestID[:])
 	w.Header().Set("X-Amzn-RequestId", hex.EncodeToString(requestID[:]))
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", "no-store")
 	op, ok := strings.CutPrefix(r.Header.Get("X-Amz-Target"), TargetPrefix)
 	fn := h.ops[op]
 	if !ok || fn == nil {
@@ -112,6 +111,9 @@ func (h *handler) serve(w http.ResponseWriter, r *http.Request, fn opFunc) int {
 	data, err := json.Marshal(result)
 	if err != nil {
 		return writeError(w, http.StatusInternalServerError, "InternalServiceError", "encode response")
+	}
+	if _, ok := result.(getResponse); ok {
+		w.Header().Set("Cache-Control", "no-store")
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)

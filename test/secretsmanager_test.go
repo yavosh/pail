@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
 	"github.com/aws/smithy-go"
 )
 
@@ -25,7 +27,8 @@ func (p *pail) secretsClient() *secretsmanager.Client {
 }
 
 func TestSecretsManagerVersions(t *testing.T) {
-	c := startPail(t).secretsClient()
+	p := startPail(t)
+	c := p.secretsClient()
 	ctx := t.Context()
 	const (
 		name  = "test/application"
@@ -43,7 +46,17 @@ func TestSecretsManagerVersions(t *testing.T) {
 	if !ok || len(suffix) != 6 || aws.ToString(created.Name) != name || aws.ToString(created.VersionId) == "" {
 		t.Fatalf("CreateSecret(%q) returned ARN %q, name %q, version %q", name, aws.ToString(created.ARN), aws.ToString(created.Name), aws.ToString(created.VersionId))
 	}
-	initial, err := c.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: new(name)})
+	initial, err := c.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: new(name)}, func(o *secretsmanager.Options) {
+		client := *p.httpClient
+		client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			resp, err := p.httpClient.Transport.RoundTrip(req)
+			if err == nil && resp.StatusCode == http.StatusOK && resp.Header.Get("Cache-Control") != "no-store" {
+				t.Error("GetSecretValue response lacks the no-store cache directive")
+			}
+			return resp, err
+		})
+		o.HTTPClient = &client
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +140,10 @@ func TestSecretsManagerMetadataOnly(t *testing.T) {
 	c := startPail(t).secretsClient()
 	ctx := t.Context()
 	const name = "metadata-only"
-	created, err := c.CreateSecret(ctx, &secretsmanager.CreateSecretInput{Name: new(name)})
+	const tagKey, tagValue = "app:environment", "dev:test"
+	created, err := c.CreateSecret(ctx, &secretsmanager.CreateSecretInput{
+		Name: new(name), Tags: []types.Tag{{Key: new(tagKey), Value: new(tagValue)}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,6 +153,9 @@ func TestSecretsManagerMetadataOnly(t *testing.T) {
 	described, err := c.DescribeSecret(ctx, &secretsmanager.DescribeSecretInput{SecretId: new(name)})
 	if err != nil || aws.ToString(described.ARN) != aws.ToString(created.ARN) || len(described.VersionIdsToStages) != 0 {
 		t.Fatalf("DescribeSecret(%q) = %v, %v, want ARN with no versions", name, described, err)
+	}
+	if len(described.Tags) != 1 || aws.ToString(described.Tags[0].Key) != tagKey || aws.ToString(described.Tags[0].Value) != tagValue {
+		t.Errorf("DescribeSecret(%q) tags = %v, want %q=%q", name, described.Tags, tagKey, tagValue)
 	}
 	_, err = c.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: new(name)})
 	wantSecretsManagerError(t, err, "ResourceNotFoundException")
@@ -190,6 +209,7 @@ func TestSecretsManagerRequestErrors(t *testing.T) {
 		{name: "both value fields", input: secretsmanager.CreateSecretInput{Name: new("test"), SecretString: new("text"), SecretBinary: []byte{1}}},
 		{name: "empty string", input: secretsmanager.CreateSecretInput{Name: new("test"), SecretString: new("")}},
 		{name: "invalid name", input: secretsmanager.CreateSecretInput{Name: new("space is invalid")}},
+		{name: "reserved tag key", input: secretsmanager.CreateSecretInput{Name: new("test"), Tags: []types.Tag{{Key: new("AWS:owner"), Value: new("user")}}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := c.CreateSecret(t.Context(), &tt.input)

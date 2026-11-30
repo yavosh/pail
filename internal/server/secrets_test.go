@@ -69,8 +69,8 @@ func TestSecretsManagerRequestErrors(t *testing.T) {
 			if resp.StatusCode != tt.status || resp.Header.Get("X-Amzn-Errortype") != tt.code {
 				t.Errorf("status, error = %d, %q, want %d, %q", resp.StatusCode, resp.Header.Get("X-Amzn-Errortype"), tt.status, tt.code)
 			}
-			if resp.Header.Get("X-Amzn-RequestId") == "" || resp.Header.Get("Cache-Control") != "no-store" {
-				t.Error("response lacks a request ID or no-store directive")
+			if resp.Header.Get("X-Amzn-RequestId") == "" {
+				t.Error("response lacks a request ID")
 			}
 			if bytes.Contains(body, []byte(marker)) {
 				t.Error("response echoed the sensitive input")

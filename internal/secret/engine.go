@@ -282,10 +282,11 @@ func validateTags(tags []Tag) error {
 	}
 	unsupported := func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsSpace(r) &&
-			!strings.ContainsRune("_./=+-@", r)
+			!strings.ContainsRune("_./=+-@:", r)
 	}
 	for _, t := range tags {
-		if strings.ContainsFunc(t.Key, unsupported) || strings.ContainsFunc(t.Value, unsupported) {
+		if strings.HasPrefix(strings.ToLower(t.Key), "aws:") ||
+			strings.ContainsFunc(t.Key, unsupported) || strings.ContainsFunc(t.Value, unsupported) {
 			return invalid("invalid secret tags")
 		}
 	}
