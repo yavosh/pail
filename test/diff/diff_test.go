@@ -126,6 +126,9 @@ func recordScenario(t *testing.T, tg *target, sc scenario, path string) {
 	if slices.ContainsFunc(sc.steps, func(st step) bool { return st.service == "secretsmanager" }) {
 		t.Cleanup(func() { cleanupCreatedSecret(t, tg, vars) })
 	}
+	if slices.ContainsFunc(sc.steps, func(st step) bool { return st.service == "events" }) {
+		t.Cleanup(func() { cleanupEventBridgeResources(t, tg, vars) })
+	}
 	for _, topic := range sc.topics {
 		name := strings.ReplaceAll(topic, "{name}", bucket)
 		t.Cleanup(func() { cleanupTopic(t, tg, name, vars["topicArn"]) })

@@ -103,13 +103,16 @@ func initiatedUploadID(body []byte) string {
 }
 
 // variables are the placeholders a step can use, besides "{name}".
-var variables = []string{"uploadId", "queueUrl", "queueArn", "receiptHandle", "messageId", "topicArn", "subscriptionArn", "httpEndpoint", "versionId", "previousVersionId", "keyId", "previousKeyId", "kmsCiphertext", "secretArn"}
+var variables = []string{"uploadId", "queueUrl", "queueArn", "receiptHandle", "messageId", "topicArn", "subscriptionArn", "httpEndpoint", "versionId", "previousVersionId", "keyId", "previousKeyId", "kmsCiphertext", "secretArn", "eventBusArn"}
 
 func captureScenarioVars(vars map[string]string, st step, r response) {
 	captureVars(vars, r.body)
 	captureVersion(vars, st, r.header)
 	if st.service == "secretsmanager" && st.target == "secretsmanager.CreateSecret" && r.status == http.StatusOK {
 		captureCreatedSecretARN(vars, r.body)
+	}
+	if st.service == "events" && r.status == http.StatusOK {
+		captureEventBridgeResources(vars, st.target, r.body)
 	}
 }
 
@@ -317,7 +320,7 @@ func (tg *target) doService(ctx context.Context, st step) (response, error) {
 	case "sqs":
 		req.Header.Set("Content-Type", "application/x-amz-json-1.0")
 		req.Header.Set("X-Amz-Target", st.target)
-	case "kms", "secretsmanager":
+	case "kms", "secretsmanager", "events":
 		req.Header.Set("Content-Type", "application/x-amz-json-1.1")
 		req.Header.Set("X-Amz-Target", st.target)
 	default:

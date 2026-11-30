@@ -1,6 +1,6 @@
 # Differential suite
 
-This suite checks pail against AWS S3, SQS, SNS, KMS, Secrets Manager, STS, and Cognito as a black box. It talks to AWS and pail over HTTP only.
+This suite checks pail against AWS S3, SQS, SNS, KMS, Secrets Manager, EventBridge, STS, and Cognito as a black box. It talks to AWS and pail over HTTP only.
 
 Each scenario in `scenarios_test.go` is a list of raw requests. One SigV4 signer signs them, so AWS and pail receive the same requests. A streaming step sends its body `aws-chunked` and signs each chunk with the suite's own code, so a recording checks that code against AWS. A presigned step signs the query string with the same signer and an unsigned payload. The suite does not use an SDK, because SDK retries and normalization would hide differences. The clients do not follow redirects or decompress responses, for the same reason.
 
@@ -214,6 +214,18 @@ direnv exec . go test ./test/diff -record -run '^TestDiff/secretsmanager-version
 ```
 
 Recording creates one random `pail-diff-` secret. Cleanup schedules deletion only for the ARN returned by the successful create, with a seven-day recovery window. The AWS identity needs `secretsmanager:DeleteSecret` for cleanup.
+
+## EventBridge
+
+The `eventbridge-rules` scenario covers bus and rule lifecycle, exact event pattern matching, and mixed-entry publishing.
+It verifies bus and rule ARNs and event IDs before masking account IDs, timestamps, and random IDs.
+The scenario creates one random custom bus and one rule. The recorder cleans up only the resources it created.
+
+Local deterministic replay runs without an AWS golden file. A maintainer can record the AWS responses with the following command.
+
+```bash
+direnv exec . go test ./test/diff -record -run '^TestDiff/eventbridge-rules$' -v -count=1 -timeout=5m
+```
 
 ## STS
 

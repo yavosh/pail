@@ -127,7 +127,7 @@ func startPailTLS(t *testing.T) *pail {
 		AccessKeyID:     testKey,
 		SecretAccessKey: testSecret,
 		Region:          testRegion,
-	}, st, queues, topics, keys, nil, secrets))
+	}, st, queues, topics, keys, nil, secrets, nil))
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 

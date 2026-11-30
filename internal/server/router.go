@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/yavosh/pail/internal/cognito"
 	"github.com/yavosh/pail/internal/config"
+	"github.com/yavosh/pail/internal/eventsapi"
 	"github.com/yavosh/pail/internal/kmsapi"
 	"github.com/yavosh/pail/internal/queue"
 	"github.com/yavosh/pail/internal/s3api"
@@ -21,12 +23,12 @@ import (
 
 // router sends each request to one service without reading the body.
 type router struct {
-	s3, sqs, sns, kms, sts, secrets http.Handler
-	identity                        *cognito.Engine
+	s3, sqs, sns, kms, sts, secrets, events http.Handler
+	identity                                *cognito.Engine
 }
 
 // NewHandler routes AWS service requests to their handlers.
-func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics *topic.Engine, keys kmsapi.Keys, identity *cognito.Engine, secrets secretapi.Secrets) http.Handler {
+func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics *topic.Engine, keys kmsapi.Keys, identity *cognito.Engine, secrets secretapi.Secrets, events eventsapi.Events) http.Handler {
 	return &router{
 		s3: s3api.New(s3api.Options{
 			Domain:          cfg.Domain,
@@ -42,6 +44,7 @@ func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics 
 		kms:      kmsapi.New(kmsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Keys: keys}),
 		sts:      stsapi.New(cfg.AccessKeyID, cfg.SecretAccessKey),
 		secrets:  secretapi.New(secretapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Secrets: secrets}),
+		events:   eventsapi.New(eventsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Events: events}),
 		identity: identity,
 	}
 }
@@ -77,12 +80,16 @@ func (n notifier) Exists(ctx context.Context, arn string) bool {
 
 // Deliver sends message to the queue or topic. It holds no engine mutex.
 func (n notifier) Deliver(ctx context.Context, arn, message, baseURL string) error {
+	return n.deliver(ctx, arn, message, baseURL, "Amazon S3 Notification")
+}
+
+func (n notifier) deliver(ctx context.Context, arn, message, baseURL, subject string) error {
 	service, name, ok := n.split(arn)
 	switch {
 	case !ok:
 		return errors.New("unsupported destination " + arn)
 	case service == "sns":
-		_, err := n.topics.Publish(ctx, topic.PublishInput{TopicARN: arn, Message: message, Subject: "Amazon S3 Notification", BaseURL: baseURL})
+		_, err := n.topics.Publish(ctx, topic.PublishInput{TopicARN: arn, Message: message, Subject: subject, BaseURL: baseURL})
 		return err
 	}
 	res, err := n.queues.Send(ctx, name, []queue.SendInput{{Body: message}})
@@ -90,6 +97,19 @@ func (n notifier) Deliver(ctx context.Context, arn, message, baseURL string) err
 		err = res[0].Err
 	}
 	return err
+}
+
+type eventTargets struct{ notifier }
+
+var eventTargetName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)
+
+func (t eventTargets) Supports(arn string) bool {
+	service, name, ok := t.split(arn)
+	return ok && (service != "sqs" || len(name) <= 80) && eventTargetName.MatchString(name)
+}
+
+func (t eventTargets) Deliver(ctx context.Context, arn, message, baseURL string) error {
+	return t.deliver(ctx, arn, message, baseURL, "")
 }
 
 // signingCert serves the certificate that verifies SNS notification signatures.
@@ -124,12 +144,16 @@ func (rt *router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rt.sts.ServeHTTP(w, r)
 	case service == "secretsmanager":
 		rt.secrets.ServeHTTP(w, r)
+	case service == "events":
+		rt.events.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), "TrentService."):
 		rt.kms.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), "AmazonSQS."):
 		rt.sqs.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), secretapi.TargetPrefix):
 		rt.secrets.ServeHTTP(w, r)
+	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), eventsapi.TargetPrefix):
+		rt.events.ServeHTTP(w, r)
 	case service == "" && snsLink(r):
 		rt.sns.ServeHTTP(w, r)
 	default:

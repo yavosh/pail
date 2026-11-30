@@ -4,6 +4,7 @@ This page describes how pail implements Amazon SQS and Amazon SNS, and where it 
 
 Use the configured AWS access keys for SQS and SNS. [Cognito user pool tokens](cognito-compatibility.md) authenticate users in your application.
 To retrieve the account ID for queue and topic ARNs, call [`GetCallerIdentity`](sts-compatibility.md) with the same keys.
+[EventBridge rules](eventbridge-compatibility.md#delivery) can target standard queues and topics.
 
 ## SQS
 
