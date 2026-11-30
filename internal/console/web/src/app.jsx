@@ -264,6 +264,7 @@ function App() {
     try {
       await createClient(region, candidate).browse({ service: "sts" });
       remember(candidate);
+      setConnectionError("");
       setVerified(true);
       setCredentials(candidate);
     } catch (error) {
