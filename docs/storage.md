@@ -41,6 +41,13 @@ See [S3 versioning compatibility](s3-compatibility.md#versioning) for API behavi
 Queue messages and pending HTTP deliveries live in memory. SNS FIFO topic attributes and subscriptions persist in the same files as standard topics. FIFO deduplication records and sequence numbers live in memory and reset on restart.
 See [SQS and SNS compatibility](sqs-sns-compatibility.md) for persistence behavior.
 
+## EventBridge configuration
+
+`eventbridge/state.json` holds custom buses and the rules and targets for every bus.
+The engine commits the whole configuration before it publishes changes in memory.
+Event payloads and deliveries are transient.
+See [EventBridge compatibility](eventbridge-compatibility.md).
+
 ## KMS keys
 
 `kms/state.json` holds the region, key material, key metadata, aliases, tags, policies, and schedules.

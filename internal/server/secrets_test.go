@@ -26,7 +26,7 @@ func TestSecretsManagerRequestErrors(t *testing.T) {
 
 	creds := aws.Credentials{AccessKeyID: "AKIAPAILTEST00000000", SecretAccessKey: "pail-test-secret"}
 	cfg := config.Config{AccessKeyID: creds.AccessKeyID, SecretAccessKey: creds.SecretAccessKey, Region: "us-east-1"}
-	srv := httptest.NewTestServer(t, NewHandler(cfg, nil, nil, nil, nil, nil, nil))
+	srv := httptest.NewTestServer(t, NewHandler(cfg, nil, nil, nil, nil, nil, nil, nil))
 	client := srv.Client()
 
 	const marker = "synthetic-unlogged-value"

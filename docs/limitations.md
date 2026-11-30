@@ -7,6 +7,7 @@ For setup, see the [quickstart](../README.md#quickstart).
 - It serves one access key pair and one region.
 - HTTPS loads the certificate and key at startup. Restart pail to load replacements.
 - S3 event notifications go to SQS queues and SNS topics only, not to Lambda or EventBridge. See [Event notifications](s3-compatibility.md#event-notifications).
+- EventBridge supports application events and exact-match rules. Schedules, FIFO targets, delivery retries, archives, and cross-account routing are unavailable. [EventBridge compatibility](eventbridge-compatibility.md)
 - It has no MFA Delete, bucket policies, or storage tiers. S3 stores encryption, storage class, and website redirect settings without encrypting, archiving, or locking objects.
 - Unsupported S3 operations fail with `501 NotImplemented`.
 - KMS supports customer-managed symmetric encryption keys. Asymmetric keys, HMAC keys, grants, imported keys, attestation, and external stores are unsupported.

@@ -79,7 +79,7 @@ func md5Base64(body string) string {
 func (st step) withVars(vars map[string]string) (step, []string) {
 	escape := func(v string) string { return v }
 	switch st.service {
-	case "sqs", "kms", "secretsmanager":
+	case "sqs", "kms", "secretsmanager", "events":
 		escape = func(v string) string {
 			b, _ := json.Marshal(v)
 			return string(b[1 : len(b)-1])
@@ -148,6 +148,7 @@ func scenarios() []scenario {
 		kmsSymmetricScenario(),
 		kmsRotationScenario(),
 		secretsManagerVersionsScenario(),
+		eventBridgeRulesScenario(),
 		stsCallerIdentityScenario(),
 		sqsAuthErrorsScenario(),
 		sqsQueueBasicsScenario(),

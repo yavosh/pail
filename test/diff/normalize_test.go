@@ -180,13 +180,15 @@ func normalizeService(st step, name string, r response) exchange {
 	var body string
 	var err error
 	switch st.service {
-	case "sqs", "kms", "secretsmanager":
+	case "sqs", "kms", "secretsmanager", "events":
 		input := r.body
 		switch st.service {
 		case "kms":
 			input = maskKMSResponse(input)
 		case "secretsmanager":
 			input = maskSecretsManagerResponse(input)
+		case "events":
+			input = maskEventBridgeResponse(input)
 		}
 		body, _, err = canonicalJSON(string(input))
 		if err != nil {

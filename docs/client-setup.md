@@ -85,6 +85,23 @@ aws --endpoint-url http://127.0.0.1:9000 kms create-key --description demo
 
 For key operations and encryption behavior, see [KMS compatibility](kms-compatibility.md).
 
+## Send an EventBridge event
+
+This example uses the default region, `us-east-1`.
+
+```bash
+endpoint=http://127.0.0.1:9000
+aws --endpoint-url "$endpoint" sqs create-queue --queue-name events-demo
+aws --endpoint-url "$endpoint" events put-rule --name events-demo \
+  --event-pattern '{"source":["demo.app"]}'
+aws --endpoint-url "$endpoint" events put-targets --rule events-demo \
+  --targets Id=queue,Arn=arn:aws:sqs:us-east-1:000000000000:events-demo
+aws --endpoint-url "$endpoint" events put-events \
+  --entries '[{"Source":"demo.app","DetailType":"created","Detail":"{}"}]'
+```
+
+For bus and rule behavior, see [EventBridge compatibility](eventbridge-compatibility.md).
+
 ## Read a test secret
 
 ```bash

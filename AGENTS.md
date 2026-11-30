@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-pail is a small AWS-compatible server written in pure Go. HTTP and optional HTTPS listeners serve S3, SQS, SNS, KMS, Secrets Manager, STS, and optional Cognito user pools. It targets local testing and personal projects. The goal is AWS API compatibility, not scale.
+pail is a small AWS-compatible server written in pure Go. HTTP and optional HTTPS listeners serve S3, SQS, SNS, EventBridge, KMS, Secrets Manager, STS, and optional Cognito user pools. It targets local testing and personal projects. The goal is AWS API compatibility, not scale.
 
 ## Build and development commands
 
@@ -53,11 +53,12 @@ CI runs the same checks in the `smoke` job.
 - `main()` is a few lines: it parses flags, sets up a signal context, and calls `run(ctx, ...) error`.
 - HTTP handlers: register routes in one place, do setup at construction, and declare request and response types next to the handler. When middleware or auth is part of what you verify, test the route through `httptest.NewTestServer` and the real mux.
 - S3 requests bypass `http.ServeMux`, because it redirects paths that are not clean, such as `a//b`, and those are valid keys. `internal/s3api` routes them from one operation table. `ServeMux` serves only pail's own `/_pail/` endpoints.
-- `internal/server/router.go` routes requests by SigV4 credential scope to the SQS, SNS, KMS, Secrets Manager, and STS handlers. Unsigned `AmazonSQS.*`, `TrentService.*`, and `secretsmanager.*` targets reach their service's authentication handler. An unsigned `GET /` whose query has `Action=ConfirmSubscription` or `Action=Unsubscribe` also goes to SNS; the router reads only the query. Everything else, including other unsigned requests, goes to `internal/s3api`.
+- `internal/server/router.go` routes requests by SigV4 credential scope to the SQS, SNS, EventBridge, KMS, Secrets Manager, and STS handlers. Unsigned `AmazonSQS.*`, `AWSEvents.*`, `TrentService.*`, and `secretsmanager.*` targets reach their service's authentication handler. An unsigned `GET /` whose query has `Action=ConfirmSubscription` or `Action=Unsubscribe` also goes to SNS; the router reads only the query. Everything else, including other unsigned requests, goes to `internal/s3api`.
 - `internal/stsapi` serves AWS Query `GetCallerIdentity`. It verifies the configured static credentials and returns identity fields derived from the shared account ID.
 - `internal/kms` holds persistent symmetric keys and aliases. `internal/kmsapi` serves AWS JSON 1.1 with `TrentService` targets. Key state and cryptographic operations share one mutex. Commit `kms/state.json` through `CreatePrivateTemp` before publishing changes in memory. Authenticate ciphertext metadata and canonical encryption context. Expire scheduled deletions lazily. Key policies are stored without enforcement. See `docs/kms-compatibility.md` and `docs/storage.md`.
 - KMS rotation retains earlier material in an append-only generation list. Resolve v1 ciphertext to generation zero. Authenticate the generation in v2 headers. Process due rotations lazily under the engine mutex.
 - `internal/secretapi` serves Secrets Manager over AWS JSON 1.1. `internal/secret` encrypts each version with a KMS-wrapped data key. Bind the encrypted value and wrapped key to the secret ARN and version ID. Commit metadata and ciphertext through `CreatePrivateTemp` before publishing stage changes. Keep plaintext values out of logs and fixtures.
+- `internal/eventsapi` serves EventBridge over AWS JSON 1.1. `internal/eventbridge` persists buses, rules, and targets together. Use the same matcher for `TestEventPattern` and publishing. Snapshot targets before releasing the EventBridge mutex, then call the queue and topic engines.
 - `--cognito-config` enables `internal/cognito`. Reserve each pool's auth hostname for Cognito, including its discovery and OAuth paths. Requests on other hosts keep their existing routes. Use the configured issuer for discovery and token claims. Persist signing keys through `CreatePrivateTemp`. Keep browser transactions bounded, expire them lazily, and redeem authorization codes once. See `docs/cognito-compatibility.md`.
 - Cognito `mock_provider` enables the account picker for a test pool. It is mutually exclusive with `provider`. Require the browser transaction cookie before accepting an account choice or cancellation.
 - `internal/snsapi` serves the SNS query protocol and follows the `internal/sqsapi` patterns: one operation table, one response writer, one error table, request IDs, an access log, and a body cap. `internal/topic` holds topics and subscriptions. Definitions persist under `sns/topics/` and `sns/subscriptions/`, and the signing key and certificate live under `sns/`. `Publish` sends to the queue engine after it releases the engine mutex, and a failed delivery is logged, not returned. Never call the queue engine while you hold that mutex.
@@ -135,6 +136,7 @@ CI runs the same checks in the `smoke` job.
 - `README.md` summarizes pail. Exact S3 behavior, limits, and AWS differences go in `docs/s3-compatibility.md`. What pail doesn't do goes in `docs/limitations.md`.
 - Client setup and examples go in `docs/client-setup.md`. Server setup and settings go in `docs/configuration.md`.
 - Exact SQS and SNS behavior goes in `docs/sqs-sns-compatibility.md`.
+- Exact EventBridge behavior goes in `docs/eventbridge-compatibility.md`.
 - Exact KMS behavior goes in `docs/kms-compatibility.md`. The standalone service does not enable S3, SQS, or SNS encryption.
 - Exact Secrets Manager behavior goes in `docs/secrets-manager-compatibility.md`.
 - Exact STS behavior goes in `docs/sts-compatibility.md`.
@@ -145,7 +147,7 @@ CI runs the same checks in the `smoke` job.
 
 ## Differential suite
 
-- `test/diff` covers AWS S3, SQS, SNS, KMS, Secrets Manager, STS, and Cognito. It compares pail against AWS golden files when available. New service behavior adds a scenario there.
+- `test/diff` covers AWS S3, SQS, SNS, EventBridge, KMS, Secrets Manager, STS, and Cognito. It compares pail against AWS golden files when available. New service behavior adds a scenario there.
 - Scenarios never call `ListBuckets`, `ListTopics`, or `ListSubscriptions`, and call `ListQueues` only with `QueueNamePrefix`. Golden files must not expose the account's other resources.
 - KMS scenarios never call `ListKeys` or unfiltered `ListAliases` against AWS. Compare decrypted payloads and key relationships before masking ciphertext and data keys. Maintainer recording schedules only the created keys for deletion with a seven-day waiting period.
 - The STS scenario verifies the ARN and account relationship. Mask the caller account, ARN, and user ID before writing the fixture.

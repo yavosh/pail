@@ -15,6 +15,7 @@ import (
 
 	"github.com/yavosh/pail/internal/cognito"
 	"github.com/yavosh/pail/internal/config"
+	"github.com/yavosh/pail/internal/eventbridge"
 	"github.com/yavosh/pail/internal/kms"
 	"github.com/yavosh/pail/internal/queue"
 	"github.com/yavosh/pail/internal/secret"
@@ -40,6 +41,7 @@ type Server struct {
 	topics   *topic.Engine
 	keys     *kms.Engine
 	secrets  *secret.Engine
+	events   *eventbridge.Engine
 	identity *cognito.Engine
 }
 
@@ -96,6 +98,13 @@ func (s *Server) Listen(ctx context.Context) error {
 		_ = fsys.Close()
 		return fmt.Errorf("open secrets manager in %s: %w", s.cfg.DataDir, err)
 	}
+	events, err := eventbridge.Open(ctx, fsys, s.cfg.Region, eventTargets{notifier{
+		region: s.cfg.Region, queues: queues, topics: topics,
+	}})
+	if err != nil {
+		_ = fsys.Close()
+		return fmt.Errorf("open eventbridge in %s: %w", s.cfg.DataDir, err)
+	}
 	var identity *cognito.Engine
 	if s.cfg.CognitoConfig != "" {
 		identity, err = cognito.Open(ctx, fsys, s.cfg.CognitoConfig)
@@ -123,6 +132,7 @@ func (s *Server) Listen(ctx context.Context) error {
 	s.tlsLn, s.tlsCfg = tlsLn, tlsCfg
 	s.keys = keys
 	s.secrets = secrets
+	s.events = events
 	s.identity = identity
 	return nil
 }
@@ -150,7 +160,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		return errors.New("serve: not listening")
 	}
 	srv := &http.Server{
-		Handler:           NewHandler(s.cfg, s.store, s.queues, s.topics, s.keys, s.identity, s.secrets),
+		Handler:           NewHandler(s.cfg, s.store, s.queues, s.topics, s.keys, s.identity, s.secrets, s.events),
 		ReadHeaderTimeout: readHeaderTimeout,
 		TLSConfig:         s.tlsCfg,
 	}

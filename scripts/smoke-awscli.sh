@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 # Isolate from any real AWS setup: smoke keys, temp config files, no profile.
 unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_SESSION_TOKEN AWS_SECURITY_TOKEN \
   AWS_ENDPOINT_URL AWS_ENDPOINT_URL_S3 AWS_ENDPOINT_URL_SQS AWS_ENDPOINT_URL_SNS AWS_ENDPOINT_URL_KMS AWS_CA_BUNDLE AWS_REGION AWS_CLI_AUTO_PROMPT \
-  AWS_ENDPOINT_URL_SECRETS_MANAGER \
+  AWS_ENDPOINT_URL_SECRETS_MANAGER AWS_ENDPOINT_URL_EVENTBRIDGE \
   AWS_REQUEST_CHECKSUM_CALCULATION AWS_RESPONSE_CHECKSUM_VALIDATION \
   HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy
 export AWS_EC2_METADATA_DISABLED=true
@@ -44,6 +44,7 @@ s3() { run aws --endpoint-url "$SMOKE_ENDPOINT" s3 "$@"; }
 s3api() { run aws --endpoint-url "$SMOKE_ENDPOINT" s3api "$@"; }
 sqs() { run aws --endpoint-url "$SMOKE_ENDPOINT" sqs "$@"; }
 sns() { run aws --endpoint-url "$SMOKE_ENDPOINT" sns "$@"; }
+events() { run aws --endpoint-url "$SMOKE_ENDPOINT" events "$@"; }
 kms() { run aws --endpoint-url "$SMOKE_ENDPOINT" kms "$@"; }
 secretsmanager() { run aws --endpoint-url "$SMOKE_ENDPOINT" secretsmanager "$@"; }
 
@@ -149,6 +150,26 @@ case $body in
   *) fail "SNS delivery body is '$body'" ;;
 esac
 sns delete-topic --topic-arn "$topic_arn"
+sqs delete-queue --queue-url "$queue_url"
+
+# EventBridge: match an event and read the event ID from its SQS delivery.
+name=smoke-cli-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
+queue_url=$(sqs create-queue --queue-name "$name" --query QueueUrl --output text)
+queue_arn=$(sqs get-queue-attributes --queue-url "$queue_url" --attribute-names QueueArn \
+  --query Attributes.QueueArn --output text)
+events put-rule --name "$name" --event-pattern '{"source":["pail.smoke"]}'
+events put-targets --rule "$name" --targets "Id=queue,Arn=$queue_arn"
+event_id=$(events put-events --entries '[{"Source":"pail.smoke","DetailType":"example","Detail":"{}"}]' \
+  --query 'Entries[0].EventId' --output text)
+[ -n "$event_id" ] && [ "$event_id" != None ] || fail "EventBridge returned no event ID"
+body=$(sqs receive-message --queue-url "$queue_url" --wait-time-seconds 1 \
+  --query 'Messages[0].Body' --output text)
+case $body in
+  *'"id":"'"$event_id"'"'*) ;;
+  *) fail "EventBridge delivery lacks the accepted event ID" ;;
+esac
+events remove-targets --rule "$name" --ids queue
+events delete-rule --name "$name"
 sqs delete-queue --queue-url "$queue_url"
 
 # KMS: encrypt and decrypt a binary file through an alias and encryption context.

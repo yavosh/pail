@@ -20,6 +20,8 @@ github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.4 h1:7Wo47d/xn/7KttCSBd8EGYeZ7ULR
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.4/go.mod h1:tDB2IVC1xC3vX8o+6uRlzhTxP3g1b77CZXFX/oD2FnQ=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.74.0 h1:jfPUOyUb9JRrSIslKvaiCw8zZPQtLf41jMXMNjH1Uos=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.74.0/go.mod h1:PZJHUVNMpliOUAzZYxqX3uH6wyE5/UTzT0qJ6UkkNPs=
+github.com/aws/aws-sdk-go-v2/service/eventbridge v1.55.1 h1:nKxTGYTqtRg+u6DxpTRqhMAcprVdyjiZT9zE4GK9tVc=
+github.com/aws/aws-sdk-go-v2/service/eventbridge v1.55.1/go.mod h1:PHBqqGWpL8Y4aHZJPVIR3HBqQRkd7qHKunN2nAv8e7A=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.19 h1:bAdDl/HkGCcGPoe25ToSHEw23VIxt6CT5fLcg111BKg=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.19/go.mod h1:KaUzbLxv4CeSxh6ZCl9B4m7CuFenS8kUEaDs+f/DQr4=
 github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.5 h1:/TYsZXdA8UTa+WCtCYSAJIr1vwl0+eho6TUgJGwFFO8=
