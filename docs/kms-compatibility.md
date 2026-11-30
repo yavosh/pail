@@ -100,6 +100,7 @@ KMS key material is stored without encryption at rest, in an owner-only file.
 This local service does not provide AWS's hardware security boundary.
 Ciphertext is specific to pail and cannot be exchanged with AWS KMS.
 S3, SQS, and SNS encryption settings remain metadata-only.
+[Secrets Manager](secrets-manager-compatibility.md#encryption-and-storage) uses KMS to wrap data keys.
 
 ## Verification
 

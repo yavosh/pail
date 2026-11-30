@@ -179,16 +179,20 @@ func normalizeService(st step, name string, r response) exchange {
 	ex := exchange{Step: st.name, Request: describe(st), Fingerprint: fingerprint(st), Status: r.status, Headers: map[string]string{}}
 	var body string
 	var err error
-	if st.service == "sqs" || st.service == "kms" {
+	switch st.service {
+	case "sqs", "kms", "secretsmanager":
 		input := r.body
-		if st.service == "kms" {
+		switch st.service {
+		case "kms":
 			input = maskKMSResponse(input)
+		case "secretsmanager":
+			input = maskSecretsManagerResponse(input)
 		}
 		body, _, err = canonicalJSON(string(input))
 		if err != nil {
 			body = "unparsable JSON: " + err.Error()
 		}
-	} else {
+	default:
 		body = string(r.body)
 		if st.service == "sts" && r.status == http.StatusOK {
 			body = maskSTSIdentity(r.body)

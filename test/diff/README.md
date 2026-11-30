@@ -1,6 +1,6 @@
 # Differential suite
 
-This suite checks pail against AWS S3, SQS, SNS, KMS, STS, and Cognito as a black box. It talks to AWS and pail over HTTP only.
+This suite checks pail against AWS S3, SQS, SNS, KMS, Secrets Manager, STS, and Cognito as a black box. It talks to AWS and pail over HTTP only.
 
 Each scenario in `scenarios_test.go` is a list of raw requests. One SigV4 signer signs them, so AWS and pail receive the same requests. A streaming step sends its body `aws-chunked` and signs each chunk with the suite's own code, so a recording checks that code against AWS. A presigned step signs the query string with the same signer and an unsigned payload. The suite does not use an SDK, because SDK retries and normalization would hide differences. The clients do not follow redirects or decompress responses, for the same reason.
 
@@ -18,7 +18,7 @@ Replay starts pail in-process, sends every scenario that has a golden file, and 
 
 ## Record
 
-Record mode sends the scenarios to AWS S3, SQS, and SNS in `us-east-1` and writes the golden files. A maintainer runs it by hand and commits the result.
+Record mode sends the scenarios to AWS in `us-east-1` and writes the golden files. A maintainer runs it by hand and commits the result.
 
 ```bash
 eval "$(aws configure export-credentials --format env)"
@@ -202,6 +202,18 @@ A maintainer can record it with the following command.
 ```bash
 direnv exec . go test ./test/diff -record -run '^TestDiff/kms-rotation$' -v -count=1 -timeout=5m
 ```
+
+## Secrets Manager
+
+The `secretsmanager-versions` scenario checks version creation, retries, and reads by name, ARN, stage, and ID. It verifies the synthetic string and binary values before masking them. The fixture also masks the ARN and timestamps.
+
+Local deterministic replay covers the scenario. To create the AWS golden file, a maintainer can run:
+
+```bash
+direnv exec . go test ./test/diff -record -run '^TestDiff/secretsmanager-versions$' -v -count=1 -timeout=5m
+```
+
+Recording creates one random `pail-diff-` secret. Cleanup schedules deletion only for the ARN returned by the successful create, with a seven-day recovery window. The AWS identity needs `secretsmanager:DeleteSecret` for cleanup.
 
 ## STS
 

@@ -14,6 +14,7 @@ For setup, see the [quickstart](../README.md#quickstart).
 - KMS key material is stored locally in an unencrypted file with owner-only permissions. It has no HSM protection.
 - KMS ciphertext works only with the pail data directory that owns its key. It cannot be exchanged with AWS KMS.
 - KMS does not yet encrypt S3 objects, SQS messages, or SNS messages. See [KMS compatibility](kms-compatibility.md).
+- Secrets Manager supports creating, describing, reading, and updating secrets. Scheduled rotation, deletion and recovery, replication, and IAM policy enforcement are unavailable. [Secrets Manager compatibility](secrets-manager-compatibility.md)
 - STS serves `GetCallerIdentity` for the configured access key pair. Role assumption and temporary credentials are unsupported. [STS compatibility](sts-compatibility.md)
 - Cognito supports startup-configured user pools, password sign-in, and browser sign-in through OIDC or a local test account picker. Signup, MFA, refresh tokens, and identity pools are unsupported. [Cognito compatibility](cognito-compatibility.md)
 - SQS messages live in memory and are lost when pail restarts. Queue definitions persist.

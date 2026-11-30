@@ -103,7 +103,15 @@ func initiatedUploadID(body []byte) string {
 }
 
 // variables are the placeholders a step can use, besides "{name}".
-var variables = []string{"uploadId", "queueUrl", "queueArn", "receiptHandle", "messageId", "topicArn", "subscriptionArn", "httpEndpoint", "versionId", "previousVersionId", "keyId", "previousKeyId", "kmsCiphertext"}
+var variables = []string{"uploadId", "queueUrl", "queueArn", "receiptHandle", "messageId", "topicArn", "subscriptionArn", "httpEndpoint", "versionId", "previousVersionId", "keyId", "previousKeyId", "kmsCiphertext", "secretArn"}
+
+func captureScenarioVars(vars map[string]string, st step, r response) {
+	captureVars(vars, r.body)
+	captureVersion(vars, st, r.header)
+	if st.service == "secretsmanager" && st.target == "secretsmanager.CreateSecret" && r.status == http.StatusOK {
+		captureCreatedSecretARN(vars, r.body)
+	}
+}
 
 // captureVersion keeps the version ID that a write returned in {versionId},
 // and the one before it in {previousVersionId}. Reads repeat old IDs, so only
@@ -305,13 +313,14 @@ func (tg *target) doService(ctx context.Context, st step) (response, error) {
 	if err != nil {
 		return response{}, err
 	}
-	if st.service == "sqs" || st.service == "kms" {
+	switch st.service {
+	case "sqs":
 		req.Header.Set("Content-Type", "application/x-amz-json-1.0")
-		if st.service == "kms" {
-			req.Header.Set("Content-Type", "application/x-amz-json-1.1")
-		}
 		req.Header.Set("X-Amz-Target", st.target)
-	} else {
+	case "kms", "secretsmanager":
+		req.Header.Set("Content-Type", "application/x-amz-json-1.1")
+		req.Header.Set("X-Amz-Target", st.target)
+	default:
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
 	}
 	for k, v := range st.header {

@@ -64,6 +64,17 @@ AES-GCM authenticates the header, region, account, and canonical encryption cont
 Restarting with the same data directory preserves decryption. Opening that directory with a different KMS region fails.
 See [KMS compatibility](kms-compatibility.md).
 
+## Secrets Manager
+
+`secretsmanager/secrets/<sha256(name)>.json` holds a secret’s metadata and encrypted versions.
+Each version holds ciphertext and a KMS-wrapped data key.
+The local backend commits each record through a private temporary file with mode `0600`.
+The same commit publishes the version and its staging labels.
+`kms/secretsmanager-key.json` holds the default wrapping key.
+Customer-managed keys stay in `kms/state.json`.
+Keep both directories to read secrets after restoring a backup.
+See [Secrets Manager compatibility](secrets-manager-compatibility.md).
+
 ## Cognito signing keys
 
 `cognito/<sha256(issuer)>.json` holds the pool's private signing keys. pail creates the file atomically with owner-only permissions.

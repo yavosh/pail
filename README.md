@@ -3,7 +3,7 @@
 [![Greptile: The War on Bugs](https://www.greptile.com/badge.svg)](https://www.greptile.com/?utm_source=oss_badge&utm_medium=readme&utm_campaign=greptile_for_open_source)
 
 pail is a lightweight AWS simulator written in pure Go for **local development and testing only**.
-It supports S3, SQS, SNS, KMS, STS `GetCallerIdentity`, and optional Cognito user pools.
+It supports S3, SQS, SNS, KMS, Secrets Manager, STS `GetCallerIdentity`, and optional Cognito user pools.
 Use the AWS CLI or an AWS SDK to send requests over HTTP or HTTPS.
 See the [limitations](docs/limitations.md).
 
@@ -17,6 +17,7 @@ This README describes the `main` branch. For a tagged version, check the [releas
 | Amazon SQS | Standard and FIFO queues, dead-letter queues, and FIFO receive retries. | [SQS compatibility](docs/sqs-sns-compatibility.md#sqs) |
 | Amazon SNS | Standard and FIFO topics, delivery to SQS, and signed HTTP and HTTPS notifications from standard topics. | [SNS compatibility](docs/sqs-sns-compatibility.md#sns) |
 | AWS KMS | Symmetric encryption, data keys, automatic and on-demand key rotation, and data key rewrapping. | [KMS compatibility](docs/kms-compatibility.md) |
+| AWS Secrets Manager | Create, describe, read, and update encrypted secrets with version staging. | [Secrets Manager compatibility](docs/secrets-manager-compatibility.md) |
 | AWS STS | `GetCallerIdentity` only. | [STS compatibility](docs/sts-compatibility.md) |
 | Amazon Cognito user pools (optional) | Password sign-in and browser sign-in through OIDC or a mock test account picker. | [Cognito user pool compatibility](docs/cognito-compatibility.md) |
 

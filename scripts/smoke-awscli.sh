@@ -13,6 +13,7 @@ trap 'rm -rf "$work"' EXIT
 # Isolate from any real AWS setup: smoke keys, temp config files, no profile.
 unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_SESSION_TOKEN AWS_SECURITY_TOKEN \
   AWS_ENDPOINT_URL AWS_ENDPOINT_URL_S3 AWS_ENDPOINT_URL_SQS AWS_ENDPOINT_URL_SNS AWS_ENDPOINT_URL_KMS AWS_CA_BUNDLE AWS_REGION AWS_CLI_AUTO_PROMPT \
+  AWS_ENDPOINT_URL_SECRETS_MANAGER \
   AWS_REQUEST_CHECKSUM_CALCULATION AWS_RESPONSE_CHECKSUM_VALIDATION \
   HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy
 export AWS_EC2_METADATA_DISABLED=true
@@ -38,12 +39,13 @@ run() {
   fi
 }
 
-# s3, s3api, sqs, and sns run the aws CLI against pail; every call passes --endpoint-url.
+# Every AWS CLI call passes the local endpoint explicitly.
 s3() { run aws --endpoint-url "$SMOKE_ENDPOINT" s3 "$@"; }
 s3api() { run aws --endpoint-url "$SMOKE_ENDPOINT" s3api "$@"; }
 sqs() { run aws --endpoint-url "$SMOKE_ENDPOINT" sqs "$@"; }
 sns() { run aws --endpoint-url "$SMOKE_ENDPOINT" sns "$@"; }
 kms() { run aws --endpoint-url "$SMOKE_ENDPOINT" kms "$@"; }
+secretsmanager() { run aws --endpoint-url "$SMOKE_ENDPOINT" secretsmanager "$@"; }
 
 fail() {
   echo "FAILED: $*" >&2
@@ -163,3 +165,16 @@ want=$(base64 <"$work/kms.txt" | tr -d '\n')
 [ "$plaintext" = "$want" ] || fail "KMS plaintext differs after round trip"
 kms delete-alias --alias-name "$alias_name"
 kms schedule-key-deletion --key-id "$key_id" --pending-window-in-days 7
+
+# Secrets Manager: read current and previous test values through the AWS CLI.
+name=smoke-cli-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
+arn=$(secretsmanager create-secret --name "$name" --secret-string 'test value one' \
+  --query ARN --output text)
+actual=$(secretsmanager describe-secret --secret-id "$arn" --query Name --output text)
+[ "$actual" = "$name" ] || fail "Secrets Manager returned a different name"
+secretsmanager put-secret-value --secret-id "$name" --secret-string 'test value two'
+current=$(secretsmanager get-secret-value --secret-id "$arn" --query SecretString --output text)
+previous=$(secretsmanager get-secret-value --secret-id "$arn" --version-stage AWSPREVIOUS \
+  --query SecretString --output text)
+[ "$current" = 'test value two' ] || fail "Secrets Manager current value differs"
+[ "$previous" = 'test value one' ] || fail "Secrets Manager previous value differs"

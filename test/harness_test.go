@@ -19,6 +19,7 @@ import (
 	"github.com/yavosh/pail/internal/config"
 	"github.com/yavosh/pail/internal/kms"
 	"github.com/yavosh/pail/internal/queue"
+	"github.com/yavosh/pail/internal/secret"
 	"github.com/yavosh/pail/internal/server"
 	"github.com/yavosh/pail/internal/store"
 	"github.com/yavosh/pail/internal/topic"
@@ -116,12 +117,17 @@ func startPailTLS(t *testing.T) *pail {
 	if err != nil {
 		t.Fatal(err)
 	}
+	keys := openTestKeys(t, fsys)
+	secrets, err := secret.Open(t.Context(), fsys, testRegion, keys)
+	if err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewUnstartedServer(server.NewHandler(config.Config{
 		Domain:          "example.com",
 		AccessKeyID:     testKey,
 		SecretAccessKey: testSecret,
 		Region:          testRegion,
-	}, st, queues, topics, openTestKeys(t, fsys), nil))
+	}, st, queues, topics, keys, nil, secrets))
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 

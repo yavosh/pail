@@ -1,4 +1,4 @@
-// Package diff compares pail with AWS S3, SQS, SNS, KMS, STS, and Cognito over HTTP.
+// Package diff compares pail with AWS services over HTTP.
 // Record mode writes golden files from AWS. Replay compares an in-process pail.
 package diff
 
@@ -123,6 +123,9 @@ func recordScenario(t *testing.T, tg *target, sc scenario, path string) {
 	if slices.ContainsFunc(sc.steps, func(st step) bool { return st.service == "kms" }) {
 		t.Cleanup(func() { cleanupKMSKeys(t, tg, vars) })
 	}
+	if slices.ContainsFunc(sc.steps, func(st step) bool { return st.service == "secretsmanager" }) {
+		t.Cleanup(func() { cleanupCreatedSecret(t, tg, vars) })
+	}
 	for _, topic := range sc.topics {
 		name := strings.ReplaceAll(topic, "{name}", bucket)
 		t.Cleanup(func() { cleanupTopic(t, tg, name, vars["topicArn"]) })
@@ -156,11 +159,10 @@ func runScenario(t *testing.T, tg *target, sc scenario, bucket string, vars map[
 		if err != nil {
 			t.Fatalf("step %s (%s): %v", st.name, describe(st), err)
 		}
-		captureVars(vars, resp.body)
+		captureScenarioVars(vars, st, resp)
 		if *record && st.service == "kms" && st.target == "TrentService.CreateKey" && resp.status == http.StatusOK {
 			t.Logf("created KMS test key %s", vars["keyId"])
 		}
-		captureVersion(vars, st, resp.header)
 		prev = st.name + " answered " + failure(resp, nil)
 		g.Exchanges = append(g.Exchanges, tg.normalize(st, bucket, resp))
 		if sc.check != nil {
@@ -225,8 +227,7 @@ func replayScenario(t *testing.T, tg *target, sc scenario, want golden, known, p
 		if sc.check != nil {
 			responses = append(responses, resp)
 		}
-		captureVars(vars, resp.body)
-		captureVersion(vars, st, resp.header)
+		captureScenarioVars(vars, st, resp)
 		got := tg.normalize(st, bucket, resp)
 		diffs := compare(w, got)
 		stepKey := sc.name + "/" + st.name
