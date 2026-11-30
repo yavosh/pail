@@ -1,5 +1,7 @@
 # pail
 
+[![Greptile: The War on Bugs](https://www.greptile.com/badge.svg)](https://www.greptile.com/?utm_source=oss_badge&utm_medium=readme&utm_campaign=greptile_for_open_source)
+
 pail is a lightweight AWS simulator written in pure Go for **local development and testing only**.
 It supports S3, SQS, SNS, KMS, STS `GetCallerIdentity`, and optional Cognito user pools.
 Use the AWS CLI or an AWS SDK to send requests over HTTP or HTTPS.
