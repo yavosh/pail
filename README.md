@@ -63,7 +63,7 @@ To stop pail, press Control+C in the first terminal.
 
 ## Install
 
-- **Go.** With Go 1.27.3 or later, run `go install github.com/yavosh/pail/cmd/pail@latest`.
+- **Go.** With Go 1.27.4 or later, run `go install github.com/yavosh/pail/cmd/pail@latest`.
   Then [start the binary](docs/configuration.md#run-a-binary).
 - **Release binaries.** Download a binary from the [pail releases](https://github.com/yavosh/pail/releases).
   Then [start the binary](docs/configuration.md#run-a-binary).

@@ -36,7 +36,7 @@ CI runs the same checks in the `smoke` job.
 
 ## Go conventions
 
-- Go 1.27.3 or later. Use `log/slog` for logging, never `log.Printf`. Log through the package's `clog*` helper, never a package-level `slog.Info`: every line carries a `component` naming its subsystem, and `forbidigo` enforces it. The helper lives in the package's `component.go`, for example `func clogServer() *slog.Logger { return slog.With("component", "server") }`.
+- Go 1.27.4 or later. Use `log/slog` for logging, never `log.Printf`. Log through the package's `clog*` helper, never a package-level `slog.Info`: every line carries a `component` naming its subsystem, and `forbidigo` enforces it. The helper lives in the package's `component.go`, for example `func clogServer() *slog.Logger { return slog.With("component", "server") }`.
 - Prefer the standard library. Put all packages under `internal/`.
 - Wrap errors with `fmt.Errorf("context: %w", err)`. Error strings are lowercase with no trailing punctuation. Add sentinel errors only when a caller needs `errors.Is`.
 - Pass `context.Context` as the first parameter.
@@ -171,7 +171,7 @@ When CI is green, review the diff adversarially across correctness, simplicity, 
 ## Pre-push checklist
 
 ```bash
-# Needs Go 1.27.3 and golangci-lint >= 2.15.0 for compatible Go export data support.
+# Needs Go 1.27.4 and golangci-lint >= 2.15.0 for compatible Go export data support.
 go fix -stringsbuilder=false ./...   # the one modernizer .golangci.yml rejects
 goimports -w .
 golangci-lint run ./...
