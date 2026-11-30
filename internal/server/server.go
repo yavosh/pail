@@ -15,6 +15,7 @@ import (
 
 	"github.com/yavosh/pail/internal/cognito"
 	"github.com/yavosh/pail/internal/config"
+	"github.com/yavosh/pail/internal/console"
 	"github.com/yavosh/pail/internal/eventbridge"
 	"github.com/yavosh/pail/internal/kms"
 	"github.com/yavosh/pail/internal/queue"
@@ -31,18 +32,19 @@ const (
 
 // Server owns the listeners and the HTTP server.
 type Server struct {
-	cfg      config.Config
-	ln       net.Listener
-	tlsLn    net.Listener
-	tlsCfg   *tls.Config
-	fs       *localdisk.FS
-	store    *store.Store
-	queues   *queue.Engine
-	topics   *topic.Engine
-	keys     *kms.Engine
-	secrets  *secret.Engine
-	events   *eventbridge.Engine
-	identity *cognito.Engine
+	cfg       config.Config
+	ln        net.Listener
+	tlsLn     net.Listener
+	consoleLn net.Listener
+	tlsCfg    *tls.Config
+	fs        *localdisk.FS
+	store     *store.Store
+	queues    *queue.Engine
+	topics    *topic.Engine
+	keys      *kms.Engine
+	secrets   *secret.Engine
+	events    *eventbridge.Engine
+	identity  *cognito.Engine
 }
 
 // New returns a Server for cfg. Call Listen, then Serve.
@@ -128,8 +130,21 @@ func (s *Server) Listen(ctx context.Context) error {
 			return fmt.Errorf("listen for tls on %s: %w", s.cfg.TLSAddr, err)
 		}
 	}
+	var consoleLn net.Listener
+	if s.cfg.ConsoleAddr != "" {
+		consoleLn, err = lc.Listen(ctx, "tcp", s.cfg.ConsoleAddr)
+		if err != nil {
+			if tlsLn != nil {
+				_ = tlsLn.Close()
+			}
+			_ = ln.Close()
+			_ = fsys.Close()
+			return fmt.Errorf("listen for console on %s: %w", s.cfg.ConsoleAddr, err)
+		}
+	}
 	s.fs, s.store, s.queues, s.topics, s.ln = fsys, st, queues, topics, ln
 	s.tlsLn, s.tlsCfg = tlsLn, tlsCfg
+	s.consoleLn = consoleLn
 	s.keys = keys
 	s.secrets = secrets
 	s.events = events
@@ -153,6 +168,14 @@ func (s *Server) TLSAddr() net.Addr {
 	return s.tlsLn.Addr()
 }
 
+// ConsoleAddr returns the bound console address when enabled.
+func (s *Server) ConsoleAddr() net.Addr {
+	if s.consoleLn == nil {
+		return nil
+	}
+	return s.consoleLn.Addr()
+}
+
 // Serve serves requests until ctx is done, then shuts down gracefully.
 // It returns nil after a clean shutdown.
 func (s *Server) Serve(ctx context.Context) error {
@@ -164,13 +187,16 @@ func (s *Server) Serve(ctx context.Context) error {
 		ReadHeaderTimeout: readHeaderTimeout,
 		TLSConfig:         s.tlsCfg,
 	}
+	if s.consoleLn != nil {
+		s.routeConsole(srv)
+	}
 	// Shutdown waits for handlers, and a long poll can wait 20 s, longer than shutdownTimeout.
 	srv.RegisterOnShutdown(s.queues.StopWaiters)
 	// After a shutdown timeout, handlers still running see a closed data
 	// directory and fail; their temp files are cleared at the next start.
 	defer func() { _ = s.fs.Close() }()
 
-	serveErr := make(chan error, 2)
+	serveErr := make(chan error, 3)
 	var serveLoops sync.WaitGroup
 	defer serveLoops.Wait()
 	listeners := 1
@@ -182,6 +208,10 @@ func (s *Server) Serve(ctx context.Context) error {
 			defer func() { _ = s.tlsLn.Close() }()
 			serveErr <- fmt.Errorf("tls: %w", srv.ServeTLS(s.tlsLn, "", ""))
 		})
+	}
+	if s.consoleLn != nil {
+		listeners++
+		serveLoops.Go(func() { serveErr <- srv.Serve(s.consoleLn) })
 	}
 	lifecycleCtx, stopLifecycle := context.WithCancel(ctx)
 	lifecycleDone := make(chan struct{})
@@ -202,6 +232,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	logger := clogServer().With("addr", s.Addr().String())
 	if addr := s.TLSAddr(); addr != nil {
 		logger = logger.With("tls_addr", addr.String())
+	}
+	if addr := s.ConsoleAddr(); addr != nil {
+		logger = logger.With("console_url", "http://"+addr.String()+console.Path)
 	}
 	logger.Info("listening")
 
@@ -227,6 +260,31 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	clogServer().Info("shut down")
 	return nil
+}
+
+type consoleListener struct{}
+
+func (s *Server) routeConsole(srv *http.Server) {
+	ui := console.New(console.Options{
+		AccessKeyID: s.cfg.AccessKeyID, SecretAccessKey: s.cfg.SecretAccessKey, Region: s.cfg.Region,
+		Objects: s.store, Queues: s.queues, Topics: s.topics, Keys: s.keys, Secrets: s.secrets,
+		Events: s.events, Cognito: s.identity,
+	})
+	api := srv.Handler
+	srv.BaseContext = func(ln net.Listener) context.Context {
+		ctx := context.Background()
+		if ln == s.consoleLn {
+			return context.WithValue(ctx, consoleListener{}, true)
+		}
+		return ctx
+	}
+	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Context().Value(consoleListener{}) != nil {
+			ui.ServeHTTP(w, r)
+			return
+		}
+		api.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) runLifecycle(ctx context.Context) {

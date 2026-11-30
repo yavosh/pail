@@ -1,0 +1,16 @@
+{
+  "name": "pail-console",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@aws-crypto/sha256-js": "5.2.0",
+    "@smithy/signature-v4": "5.7.5",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

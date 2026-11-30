@@ -12,6 +12,7 @@ import (
 // Config holds the settings for one pail process.
 type Config struct {
 	Addr             string
+	ConsoleAddr      string
 	TLSAddr          string
 	TLSCert          string
 	TLSKey           string
@@ -35,6 +36,7 @@ func Parse(args []string, getenv func(string) string) (Config, error) {
 
 	fs := flag.NewFlagSet("pail", flag.ContinueOnError)
 	fs.StringVar(&c.Addr, "addr", "127.0.0.1:9000", "HTTP listen address (env PAIL_ADDR)")
+	fs.StringVar(&c.ConsoleAddr, "console-addr", "", "separate HTTP listen address for the browser console (env PAIL_CONSOLE_ADDR)")
 	fs.StringVar(&c.TLSAddr, "add-tls-addr", "", "additional HTTPS listen address (env PAIL_ADD_TLS_ADDR)")
 	fs.StringVar(&c.TLSAddr, "add-tls-add", "", "alias for --add-tls-addr")
 	fs.StringVar(&c.TLSCert, "tls-cert", "", "PEM certificate file for HTTPS (env PAIL_TLS_CERT)")
@@ -65,6 +67,7 @@ func Parse(args []string, getenv func(string) string) (Config, error) {
 		dst       *string
 	}{
 		{"addr", "PAIL_ADDR", &c.Addr},
+		{"console-addr", "PAIL_CONSOLE_ADDR", &c.ConsoleAddr},
 		{"add-tls-addr", "PAIL_ADD_TLS_ADDR", &c.TLSAddr},
 		{"tls-cert", "PAIL_TLS_CERT", &c.TLSCert},
 		{"tls-key", "PAIL_TLS_KEY", &c.TLSKey},

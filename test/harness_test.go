@@ -40,6 +40,7 @@ type pail struct {
 	// httpClient sends every host, including <bucket>.localhost, to the
 	// server, so virtual-hosted and presigned URLs need no DNS or proxy.
 	httpClient *http.Client
+	consoleURL string
 }
 
 // startPail runs pail on a free loopback port with a fresh data directory and
@@ -86,11 +87,16 @@ func startConfiguredPail(t *testing.T, cfg config.Config) *pail {
 	// Registered after the server's cleanup, so it runs first: a parked idle
 	// connection would otherwise hold Shutdown for seconds.
 	t.Cleanup(transport.CloseIdleConnections)
+	var consoleURL string
+	if addr := srv.ConsoleAddr(); addr != nil {
+		consoleURL = "http://" + addr.String()
+	}
 	return &pail{
 		port:       port,
 		endpoint:   "http://localhost:" + port,
 		dataDir:    cfg.DataDir,
 		httpClient: &http.Client{Timeout: 30 * time.Second, Transport: transport},
+		consoleURL: consoleURL,
 	}
 }
 

@@ -46,6 +46,7 @@ CI runs the same checks in the `smoke` job.
 - Comments are 2 to 3 lines at most. State the one non-obvious thing and stop.
 - Every long-lived goroutine takes a `context.Context` or a stop channel, and the starter stops it. Prefer synchronous functions.
 - Bind the HTTP and optional HTTPS listeners before serving. They share one router, engines, and shutdown deadline. Listener failures close established connections before releasing storage.
+- `--console-addr` adds a separate HTTP origin for the embedded Preact console. Keep AWS object responses off that origin. Share the engines and server shutdown with the other listeners. The console uses signed read requests and the browser stores its credentials.
 - Accept interfaces, return structs. Define an interface in the package that consumes it. Shared backend contracts, such as `vfs.FS`, are the exception: every backend must return the same types, so they live in a neutral package, like `io/fs`.
 - Indent error flow. No `else` after `return`. No naked returns. Don't panic outside `main` or `init`.
 - Use one short receiver name per type. Never mix value and pointer receivers.
