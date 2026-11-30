@@ -1,0 +1,133 @@
+{
+  "scenario": "eventbridge-rules",
+  "exchanges": [
+    {
+      "step": "create-bus",
+      "request": "POST events AWSEvents.CreateEventBus",
+      "fingerprint": "e0807aa816706fed",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Description: pail differential test bus\nEventBusArn: arn:aws:events:us-east-1:{account}:event-bus/{name}\n"
+    },
+    {
+      "step": "describe-bus",
+      "request": "POST events AWSEvents.DescribeEventBus",
+      "fingerprint": "c10431e2e54915a7",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Arn: arn:aws:events:us-east-1:{account}:event-bus/{name}\nCreationTime: <volatile>\nDescription: pail differential test bus\nLastModifiedTime: <volatile>\nName: {name}\n"
+    },
+    {
+      "step": "put-rule",
+      "request": "POST events AWSEvents.PutRule",
+      "fingerprint": "f9459cd1f0bb0c50",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "RuleArn: arn:aws:events:us-east-1:{account}:rule/{name}/orders\n"
+    },
+    {
+      "step": "describe-enabled",
+      "request": "POST events AWSEvents.DescribeRule",
+      "fingerprint": "048dff7e76d872f2",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Arn: arn:aws:events:us-east-1:{account}:rule/{name}/orders\nCreatedBy: {account}\nEventBusName: {name}\nEventPattern: {\"source\":[\"com.pail.orders\"],\"detail-type\":[\"OrderCreated\"],\"detail\":{\"order\":{\"state\":[\"new\"]}}}\nName: orders\nState: ENABLED\n"
+    },
+    {
+      "step": "disable-rule",
+      "request": "POST events AWSEvents.DisableRule",
+      "fingerprint": "c9a2a3102e617ed1",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      }
+    },
+    {
+      "step": "describe-disabled",
+      "request": "POST events AWSEvents.DescribeRule",
+      "fingerprint": "048dff7e76d872f2",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Arn: arn:aws:events:us-east-1:{account}:rule/{name}/orders\nCreatedBy: {account}\nEventBusName: {name}\nEventPattern: {\"source\":[\"com.pail.orders\"],\"detail-type\":[\"OrderCreated\"],\"detail\":{\"order\":{\"state\":[\"new\"]}}}\nName: orders\nState: DISABLED\n"
+    },
+    {
+      "step": "enable-rule",
+      "request": "POST events AWSEvents.EnableRule",
+      "fingerprint": "4102f45584f26dc1",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      }
+    },
+    {
+      "step": "match-pattern",
+      "request": "POST events AWSEvents.TestEventPattern",
+      "fingerprint": "a3605db5231c9e0f",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Result: true\n"
+    },
+    {
+      "step": "miss-pattern",
+      "request": "POST events AWSEvents.TestEventPattern",
+      "fingerprint": "dcf081e5673f931d",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Result: false\n"
+    },
+    {
+      "step": "publish",
+      "request": "POST events AWSEvents.PutEvents",
+      "fingerprint": "f229121c139a936b",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      },
+      "body": "Entries[0].EventId: {uuid}\nEntries[1].ErrorCode: MalformedDetail\nEntries[1].ErrorMessage: <present>\nEntries[2].EventId: {uuid}\nFailedEntryCount: 1\n"
+    },
+    {
+      "step": "delete-rule",
+      "request": "POST events AWSEvents.DeleteRule",
+      "fingerprint": "130038d410f6830d",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      }
+    },
+    {
+      "step": "delete-bus",
+      "request": "POST events AWSEvents.DeleteEventBus",
+      "fingerprint": "95ceba378f67689d",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amzn-Requestid": "<present>"
+      }
+    }
+  ]
+}

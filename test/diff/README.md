@@ -221,7 +221,7 @@ The `eventbridge-rules` scenario covers bus and rule lifecycle, exact event patt
 It verifies bus and rule ARNs and event IDs before masking account IDs, timestamps, and random IDs.
 The scenario creates one random custom bus and one rule. The recorder cleans up only the resources it created.
 
-Local deterministic replay runs without an AWS golden file. A maintainer can record the AWS responses with the following command.
+The recorded AWS fixture replays all 12 steps against pail. A maintainer can rerecord it with the following command.
 
 ```bash
 direnv exec . go test ./test/diff -record -run '^TestDiff/eventbridge-rules$' -v -count=1 -timeout=5m
