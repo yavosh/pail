@@ -5,6 +5,7 @@ For setup, see the [quickstart](../README.md#quickstart).
 
 - It has no clustering, replication, or multi-tenant support.
 - It serves one access key pair and one region.
+- The [browser console](configuration.md#browser-console) is read-only. It displays queue counts and secret metadata.
 - HTTPS loads the certificate and key at startup. Restart pail to load replacements.
 - S3 event notifications go to SQS queues and SNS topics only, not to Lambda or EventBridge. See [Event notifications](s3-compatibility.md#event-notifications).
 - EventBridge supports application events and exact-match rules. Schedules, FIFO targets, delivery retries, archives, and cross-account routing are unavailable. [EventBridge compatibility](eventbridge-compatibility.md)

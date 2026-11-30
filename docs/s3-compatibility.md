@@ -3,6 +3,7 @@
 This page describes how pail implements the S3 operations it supports, and where it differs from AWS. For setup and a summary, see the [README](../README.md).
 
 For queue and topic attributes, see [SQS and SNS compatibility](sqs-sns-compatibility.md#defaults-and-limits).
+The [browser console](configuration.md#browser-console) lists buckets and current objects and can download objects.
 
 ## Requests
 

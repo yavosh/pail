@@ -5,6 +5,7 @@
 pail is a lightweight AWS simulator written in pure Go for **local development and testing only**.
 It supports S3, SQS, SNS, EventBridge, KMS, Secrets Manager, STS `GetCallerIdentity`, and optional Cognito user pools.
 Use the AWS CLI or an AWS SDK to send requests over HTTP or HTTPS.
+Use the optional [browser console](docs/configuration.md#browser-console) to browse local service resources.
 See the [limitations](docs/limitations.md).
 
 ## Supported services

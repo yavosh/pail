@@ -60,6 +60,7 @@ Set options with command-line flags or `PAIL_*` environment variables. Flags tak
 | Flag | Variable | Default | Description |
 | --- | --- | --- | --- |
 | `--addr` | `PAIL_ADDR` | `127.0.0.1:9000` | HTTP listen address. |
+| `--console-addr` | `PAIL_CONSOLE_ADDR` | empty | Separate HTTP listen address for the browser console. |
 | `--add-tls-addr` | `PAIL_ADD_TLS_ADDR` | empty | HTTPS listen address. |
 | `--tls-cert` | `PAIL_TLS_CERT` | empty | Path to a PEM certificate chain for HTTPS. |
 | `--tls-key` | `PAIL_TLS_KEY` | empty | Path to the matching PEM private key for HTTPS. |
@@ -75,6 +76,34 @@ Set options with command-line flags or `PAIL_*` environment variables. Flags tak
 | `--version` | none | none | Print the build version and exit. |
 
 If a key is empty, pail exits with an error that names the missing setting. Set `PAIL_SECRET_ACCESS_KEY` to keep the secret key out of process lists.
+
+## Browser console
+
+Set `--console-addr` to give the console its own browser origin.
+
+```bash
+pail --console-addr 127.0.0.1:9001
+```
+
+Open [http://127.0.0.1:9001/](http://127.0.0.1:9001/) and enter the configured pail access keys.
+The console saves them in local storage for that browser origin.
+If pail rejects the keys, the console clears them and shows the sign-in form.
+Use **Change credentials** to remove the saved keys manually.
+
+The console browses resources without changing them.
+Download S3 objects from their detail page.
+Queue pages show counts and attributes. Secret pages show metadata and version stages.
+Cognito pages show configured pools and app client IDs when Cognito is enabled.
+For Docker, set `PAIL_CONSOLE_ADDR=0.0.0.0:9001` and publish `127.0.0.1:9001:9001`.
+
+The Go build embeds the console assets. To rebuild the Preact bundle after editing the source, run:
+
+```bash
+npm --prefix internal/console/web ci
+npm --prefix internal/console/web run build
+```
+
+The console serves bundled dependency licenses at `/_pail/console/licenses.txt`.
 
 ## HTTPS
 
