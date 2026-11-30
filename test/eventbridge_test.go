@@ -2,6 +2,8 @@ package test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	eventtypes "github.com/aws/aws-sdk-go-v2/service/eventbridge/types"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -140,9 +143,36 @@ func TestEventBridgeDelivery(t *testing.T) {
 		wantNoEventMessage(t, qc, url)
 	}
 
-	event.EventBusName = nil
-	publishEvent(t, ec, event)
-	takeEventMessage(t, qc, defaultURL)
+	// Send the minimum timestamp directly because the SDK converts through UnixNano.
+	const raw = `{"Entries":[{"Source":"` + eventSource + `","DetailType":"` + eventKind +
+		`","Detail":"{\"order\":{\"status\":\"new\"}}","Time":-62135596800}]}`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.endpoint, strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-amz-json-1.1")
+	req.Header.Set("X-Amz-Target", "AWSEvents.PutEvents")
+	creds := aws.Credentials{AccessKeyID: testKey, SecretAccessKey: testSecret}
+	hash := sha256.Sum256([]byte(raw))
+	if err := v4.NewSigner().SignHTTP(ctx, creds, req, hex.EncodeToString(hash[:]), "events", testRegion, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := p.httpClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("PutEvents with minimum time status = %d, want 200", resp.StatusCode)
+	}
+	body := takeEventMessage(t, qc, defaultURL)
+	var defaultEvent eventEnvelope
+	if err := json.Unmarshal([]byte(body), &defaultEvent); err != nil {
+		t.Fatalf("default bus event is not JSON: %v", err)
+	}
+	if want := "0001-01-01T00:00:00Z"; defaultEvent.Time != want {
+		t.Errorf("default bus event time = %q, want explicit time %q", defaultEvent.Time, want)
+	}
 	wantNoEventMessage(t, qc, directURL)
 	wantNoEventMessage(t, qc, subscribedURL)
 

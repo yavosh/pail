@@ -109,12 +109,12 @@ func TestPublishSnapshotAndEntryResults(t *testing.T) {
 	}
 	valid := EventInput{
 		Bus: bus.ARN, Source: "shop", DetailType: "Order", Detail: `{"count":9223372036854775807}`,
-		Time: time.Date(2020, time.January, 2, 3, 4, 5, 0, time.UTC),
+		Time: new(time.Date(2020, time.January, 2, 3, 4, 5, 0, time.UTC)),
 	}
 	malformed, unknown, invalidTime, nonmatch := valid, valid, valid, valid
 	malformed.Detail = `[]`
 	unknown.Bus = "absent"
-	invalidTime.Time = time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	invalidTime.Time = new(time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC))
 	nonmatch.Detail = `{"count":9223372036854775806}`
 	results, err := e.PutEvents(ctx, []EventInput{valid, malformed, unknown, {}, invalidTime, nonmatch}, "")
 	if err != nil || len(results) != 6 {

@@ -25,7 +25,7 @@ const (
 type EventInput struct {
 	Bus, Source, DetailType, Detail string
 	Resources                       []string
-	Time                            time.Time
+	Time                            *time.Time
 }
 
 // EventResult holds either a generated event ID or an entry error.
@@ -90,7 +90,7 @@ func hasRequiredFields(in EventInput) bool {
 
 func entrySize(in EventInput) int {
 	size := len(in.Source) + len(in.DetailType) + len(in.Detail)
-	if !in.Time.IsZero() {
+	if in.Time != nil {
 		size += 14
 	}
 	for _, resource := range in.Resources {
@@ -118,9 +118,9 @@ func (e *Engine) prepareEvent(in EventInput) (publication, EventResult) {
 	if err != nil || !validDetail(detail, 1) {
 		return publication{}, eventFailure("MalformedDetail", "detail must be a valid json object")
 	}
-	timestamp := in.Time.UTC()
-	if timestamp.IsZero() {
-		timestamp = time.Now().UTC()
+	timestamp := time.Now().UTC()
+	if in.Time != nil {
+		timestamp = in.Time.UTC()
 	}
 	if timestamp.Year() < 0 || timestamp.Year() > 9999 {
 		return publication{}, eventFailure("InvalidArgument", "event time is out of range")

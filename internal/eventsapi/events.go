@@ -58,7 +58,7 @@ func (h *handler) putEvents(r *http.Request, in putEventsRequest) (putEventsResp
 			Detail: entry.Detail, Resources: entry.Resources,
 		}
 		if entry.Time != nil {
-			e.Time = eventTime(*entry.Time)
+			e.Time = new(eventTime(*entry.Time))
 		}
 		entries[i] = e
 	}
