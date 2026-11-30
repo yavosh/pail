@@ -85,6 +85,17 @@ aws --endpoint-url http://127.0.0.1:9000 kms create-key --description demo
 
 For key operations and encryption behavior, see [KMS compatibility](kms-compatibility.md).
 
+## Read a test secret
+
+```bash
+aws --endpoint-url http://127.0.0.1:9000 secretsmanager create-secret \
+  --name demo/config --secret-string 'sample-value'
+aws --endpoint-url http://127.0.0.1:9000 secretsmanager get-secret-value \
+  --secret-id demo/config --query SecretString --output text
+```
+
+For version and key behavior, see [Secrets Manager compatibility](secrets-manager-compatibility.md).
+
 ## Get the STS caller identity
 
 Call `GetCallerIdentity` to retrieve the account and ARN for pail's configured credentials.

@@ -20,9 +20,10 @@ const (
 
 // CryptoInput describes encryption, decryption, or data key generation.
 type CryptoInput struct {
-	KeyID, Algorithm string
-	Data             []byte
-	Context          map[string]string
+	KeyID, Algorithm      string
+	Data                  []byte
+	Context               map[string]string
+	secretsManagerDefault bool
 }
 
 // CryptoResult holds a key ARN and the bytes produced by an operation.
@@ -133,7 +134,7 @@ func (e *Engine) decrypt(in CryptoInput) (CryptoResult, error) {
 	if !keyIDPattern.MatchString(id) {
 		return CryptoResult{}, fail("InvalidCiphertextException", "invalid ciphertext")
 	}
-	k, err := e.resolve(id, false)
+	k, err := e.ciphertextKey(id, in.secretsManagerDefault)
 	if err != nil {
 		return CryptoResult{}, err
 	}
@@ -213,7 +214,7 @@ func (e *Engine) GenerateDataKey(ctx context.Context, in CryptoInput, size int, 
 		return CryptoResult{}, err
 	}
 	defer e.mu.Unlock()
-	k, err := e.resolve(in.KeyID, true)
+	k, err := e.dataKey(in)
 	if err != nil {
 		return CryptoResult{}, err
 	}

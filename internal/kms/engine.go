@@ -33,10 +33,11 @@ type FS interface {
 
 // Engine serializes cryptographic operations and persistent key changes.
 type Engine struct {
-	mu     sync.Mutex
-	fs     FS
-	region string
-	state  state
+	mu                sync.Mutex
+	fs                FS
+	region            string
+	state             state
+	secretsManagerKey *key
 }
 
 type state struct {
@@ -95,6 +96,9 @@ func Open(ctx context.Context, fsys FS, region string) (*Engine, error) {
 	}
 	if e.state.Region != region || e.state.Keys == nil || e.state.Aliases == nil {
 		return nil, errors.New("kms state has an invalid region or missing collections")
+	}
+	if err := e.loadSecretsManagerKey(); err != nil {
+		return nil, err
 	}
 	for id, k := range e.state.Keys {
 		if id != k.ID || !keyIDPattern.MatchString(id) || !k.validRotation() ||
@@ -179,22 +183,29 @@ func (e *Engine) snapshot() state {
 }
 
 func (e *Engine) commit(next state) error {
-	b, err := json.Marshal(next)
+	if err := e.writeKeyFile(stateFile, next); err != nil {
+		return fmt.Errorf("persist kms state: %w", err)
+	}
+	e.state = next
+	return nil
+}
+
+func (e *Engine) writeKeyFile(name string, value any) error {
+	b, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("encode kms state: %w", err)
+		return fmt.Errorf("encode key file: %w", err)
 	}
 	f, err := e.fs.CreatePrivateTemp()
 	if err != nil {
-		return fmt.Errorf("create kms state: %w", err)
+		return fmt.Errorf("create key file: %w", err)
 	}
 	defer func() { _ = f.Abort() }()
 	if _, err := f.Write(b); err != nil {
-		return fmt.Errorf("write kms state: %w", err)
+		return fmt.Errorf("write key file: %w", err)
 	}
-	if err := f.Commit(stateFile); err != nil {
-		return fmt.Errorf("commit kms state: %w", err)
+	if err := f.Commit(name); err != nil {
+		return fmt.Errorf("commit key file: %w", err)
 	}
-	e.state = next
 	return nil
 }
 
@@ -284,16 +295,19 @@ func (e *Engine) Create(ctx context.Context, in CreateInput) (Metadata, error) {
 		return Metadata{}, err
 	}
 	defer e.mu.Unlock()
-	id := newID()
-	material := make([]byte, 32)
-	_, _ = rand.Read(material)
-	k := key{ID: id, Material: material, Description: in.Description, Created: timestamp(), State: "Enabled", Tags: tags, Policy: policy}
+	k := newKey(in.Description, tags, policy)
 	next := e.snapshot()
-	next.Keys[id] = k
+	next.Keys[k.ID] = k
 	if err := e.commit(next); err != nil {
 		return Metadata{}, err
 	}
 	return e.metadata(k), nil
+}
+
+func newKey(description string, tags map[string]string, policy string) key {
+	material := make([]byte, 32)
+	_, _ = rand.Read(material)
+	return key{ID: newID(), Material: material, Description: description, Created: timestamp(), State: "Enabled", Tags: tags, Policy: policy}
 }
 
 func newID() string {

@@ -11,6 +11,7 @@ import (
 	"github.com/yavosh/pail/internal/kmsapi"
 	"github.com/yavosh/pail/internal/queue"
 	"github.com/yavosh/pail/internal/s3api"
+	"github.com/yavosh/pail/internal/secretapi"
 	"github.com/yavosh/pail/internal/sigv4"
 	"github.com/yavosh/pail/internal/snsapi"
 	"github.com/yavosh/pail/internal/sqsapi"
@@ -20,12 +21,12 @@ import (
 
 // router sends each request to one service without reading the body.
 type router struct {
-	s3, sqs, sns, kms, sts http.Handler
-	identity               *cognito.Engine
+	s3, sqs, sns, kms, sts, secrets http.Handler
+	identity                        *cognito.Engine
 }
 
 // NewHandler routes AWS service requests to their handlers.
-func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics *topic.Engine, keys kmsapi.Keys, identity *cognito.Engine) http.Handler {
+func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics *topic.Engine, keys kmsapi.Keys, identity *cognito.Engine, secrets secretapi.Secrets) http.Handler {
 	return &router{
 		s3: s3api.New(s3api.Options{
 			Domain:          cfg.Domain,
@@ -40,6 +41,7 @@ func NewHandler(cfg config.Config, st s3api.Store, queues sqsapi.Queues, topics 
 		sns:      snsapi.New(snsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Topics: topics}),
 		kms:      kmsapi.New(kmsapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Keys: keys}),
 		sts:      stsapi.New(cfg.AccessKeyID, cfg.SecretAccessKey),
+		secrets:  secretapi.New(secretapi.Options{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, Secrets: secrets}),
 		identity: identity,
 	}
 }
@@ -120,10 +122,14 @@ func (rt *router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rt.kms.ServeHTTP(w, r)
 	case service == "sts":
 		rt.sts.ServeHTTP(w, r)
+	case service == "secretsmanager":
+		rt.secrets.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), "TrentService."):
 		rt.kms.ServeHTTP(w, r)
 	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), "AmazonSQS."):
 		rt.sqs.ServeHTTP(w, r)
+	case service == "" && strings.HasPrefix(r.Header.Get("X-Amz-Target"), secretapi.TargetPrefix):
+		rt.secrets.ServeHTTP(w, r)
 	case service == "" && snsLink(r):
 		rt.sns.ServeHTTP(w, r)
 	default:

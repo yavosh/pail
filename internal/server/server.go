@@ -17,6 +17,7 @@ import (
 	"github.com/yavosh/pail/internal/config"
 	"github.com/yavosh/pail/internal/kms"
 	"github.com/yavosh/pail/internal/queue"
+	"github.com/yavosh/pail/internal/secret"
 	"github.com/yavosh/pail/internal/store"
 	"github.com/yavosh/pail/internal/topic"
 	"github.com/yavosh/pail/internal/vfs/localdisk"
@@ -38,6 +39,7 @@ type Server struct {
 	queues   *queue.Engine
 	topics   *topic.Engine
 	keys     *kms.Engine
+	secrets  *secret.Engine
 	identity *cognito.Engine
 }
 
@@ -89,6 +91,11 @@ func (s *Server) Listen(ctx context.Context) error {
 		_ = fsys.Close()
 		return fmt.Errorf("open kms in %s: %w", s.cfg.DataDir, err)
 	}
+	secrets, err := secret.Open(ctx, fsys, s.cfg.Region, keys)
+	if err != nil {
+		_ = fsys.Close()
+		return fmt.Errorf("open secrets manager in %s: %w", s.cfg.DataDir, err)
+	}
 	var identity *cognito.Engine
 	if s.cfg.CognitoConfig != "" {
 		identity, err = cognito.Open(ctx, fsys, s.cfg.CognitoConfig)
@@ -115,6 +122,7 @@ func (s *Server) Listen(ctx context.Context) error {
 	s.fs, s.store, s.queues, s.topics, s.ln = fsys, st, queues, topics, ln
 	s.tlsLn, s.tlsCfg = tlsLn, tlsCfg
 	s.keys = keys
+	s.secrets = secrets
 	s.identity = identity
 	return nil
 }
@@ -142,7 +150,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		return errors.New("serve: not listening")
 	}
 	srv := &http.Server{
-		Handler:           NewHandler(s.cfg, s.store, s.queues, s.topics, s.keys, s.identity),
+		Handler:           NewHandler(s.cfg, s.store, s.queues, s.topics, s.keys, s.identity, s.secrets),
 		ReadHeaderTimeout: readHeaderTimeout,
 		TLSConfig:         s.tlsCfg,
 	}

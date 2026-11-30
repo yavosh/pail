@@ -17,3 +17,6 @@ object-options/put-xxhash3-wrong status AWS supports the XXHASH3 checksum; pail 
 object-options/put-xxhash3-wrong body AWS supports the XXHASH3 checksum; pail answers 501 NotImplemented https://github.com/yavosh/pail/blob/main/docs/plans/2026-10-10-s3-parity.md
 object-options/put-xxhash128-wrong status AWS supports the XXHASH128 checksum; pail answers 501 NotImplemented https://github.com/yavosh/pail/blob/main/docs/plans/2026-10-10-s3-parity.md
 object-options/put-xxhash128-wrong body AWS supports the XXHASH128 checksum; pail answers 501 NotImplemented https://github.com/yavosh/pail/blob/main/docs/plans/2026-10-10-s3-parity.md
+secretsmanager-versions/read-current header:Cache-Control pail tells clients to avoid caching plaintext secret responses https://github.com/yavosh/pail/issues/105
+secretsmanager-versions/read-previous-stage header:Cache-Control pail tells clients to avoid caching plaintext secret responses https://github.com/yavosh/pail/issues/105
+secretsmanager-versions/read-previous-id header:Cache-Control pail tells clients to avoid caching plaintext secret responses https://github.com/yavosh/pail/issues/105
