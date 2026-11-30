@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/yavosh/pail/internal/kms"
 	"github.com/yavosh/pail/internal/vfs"
@@ -179,6 +182,62 @@ func TestStageTransferAndRetry(t *testing.T) {
 			t.Errorf("stage %s version = %s, want %s", tc.stage, got.VersionID, tc.id)
 		}
 	}
+}
+
+func TestVersionLimitAndPruning(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fsys := &failingFS{FS: openDisk(t, t.TempDir())}
+		e, _ := openEngine(t, fsys)
+		const name = "version-limit"
+		createSecret(t, e, CreateInput{Name: name})
+		kept := putSecret(t, e, PutInput{SecretID: name, SecretString: new("labeled"), VersionStages: []string{"keep"}})
+		time.Sleep(time.Millisecond)
+		oldest := putSecret(t, e, PutInput{SecretID: name, SecretString: new("oldest unlabeled")})
+		time.Sleep(time.Millisecond)
+		next := putSecret(t, e, PutInput{SecretID: name, SecretString: new("next oldest")})
+		for range maxVersions - 3 {
+			putSecret(t, e, PutInput{SecretID: name, SecretString: new("more recent")})
+		}
+		in := PutInput{SecretID: name, SecretString: new("one too many"), ClientRequestToken: new(strings.Repeat("f", 32))}
+		_, err := e.Put(t.Context(), in)
+		requireCode(t, err, "LimitExceededException")
+
+		time.Sleep(24 * time.Hour)
+		fsys.step = "commit"
+		if _, err := e.Put(t.Context(), in); !errors.Is(err, fs.ErrPermission) {
+			t.Fatalf("pruning put error = %v, want permission error", err)
+		}
+		reopened, _ := openEngine(t, fsys)
+		for _, engine := range []*Engine{e, reopened} {
+			getSecret(t, engine, GetInput{SecretID: name, VersionID: &oldest.VersionID})
+			_, err := engine.Get(t.Context(), GetInput{SecretID: name, VersionID: in.ClientRequestToken})
+			requireCode(t, err, "ResourceNotFoundException")
+		}
+		fsys.step = ""
+		putSecret(t, reopened, in)
+		persisted, _ := openEngine(t, fsys)
+		_, err = persisted.Get(t.Context(), GetInput{SecretID: name, VersionID: &oldest.VersionID})
+		requireCode(t, err, "ResourceNotFoundException")
+		getSecret(t, persisted, GetInput{SecretID: name, VersionID: &next.VersionID})
+		getSecret(t, persisted, GetInput{SecretID: name, VersionID: &kept.VersionID, VersionStage: new("keep")})
+		getSecret(t, persisted, GetInput{SecretID: name, VersionID: in.ClientRequestToken, VersionStage: new(currentStage)})
+	})
+}
+
+func TestStagingLabelLimit(t *testing.T) {
+	e, _ := openEngine(t, openDisk(t, t.TempDir()))
+	const name = "stage-limit"
+	createSecret(t, e, CreateInput{Name: name})
+	stages := make([]string, maxStages-1)
+	for i := range stages {
+		stages[i] = fmt.Sprintf("label-%02d", i)
+	}
+	first := putSecret(t, e, PutInput{SecretID: name, SecretString: new("first"), VersionStages: stages})
+	_, err := e.Put(t.Context(), PutInput{SecretID: name, SecretString: new("second"), VersionStages: []string{"extra"}})
+	requireCode(t, err, "LimitExceededException")
+	wantStages(t, getSecret(t, e, GetInput{SecretID: name, VersionID: &first.VersionID}).VersionResult, append([]string{currentStage}, stages...))
+	_, err = e.Get(t.Context(), GetInput{SecretID: name, VersionStage: new("extra")})
+	requireCode(t, err, "ResourceNotFoundException")
 }
 
 func TestConfiguredAliasPinsKey(t *testing.T) {
